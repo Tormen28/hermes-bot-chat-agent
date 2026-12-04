@@ -122,6 +122,12 @@ class HandleTests(unittest.TestCase):
         with mock.patch.object(panteon, "core_enrol", return_value="missing"):
             out = panteon.handle("enrol fantasma confirm", lang="en")
         self.assertIn("missing", out)
+        self.assertNotIn("Restart", out, "no restart hint when nothing changed")
+
+    def test_enrol_asks_for_a_restart_only_when_something_changed(self):
+        with mock.patch.object(panteon, "core_enrol", return_value="enrolled"):
+            out = panteon.handle("enrol dike confirm", lang="en")
+        self.assertIn("Restart", out)
 
     def test_status_shows_the_bus(self):
         with mock.patch.object(panteon, "core_bus",

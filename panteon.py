@@ -664,8 +664,9 @@ def handle(raw_args: str, *, lang: str = "en", prefix: str = "",
             for key in groups:
                 if key.startswith("error"):
                     out.append(f"{key}: {', '.join(groups[key])}")
-            out.append("Reinicia Hermes para que el bus lo lea." if es
-                       else "Restart Hermes so the bus picks it up.")
+            if groups.get("enrolled") or groups.get("removed"):
+                out.append("Reinicia Hermes para que el bus lo lea." if es
+                           else "Restart Hermes so the bus picks it up.")
             return "\n".join(out)
         return t["help"]
     except Exception as exc:
