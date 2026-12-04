@@ -1037,11 +1037,11 @@ def _register_commands(ctx: Any) -> None:
         ctx.register_command(
             "panteon", _on_panteon_es,
             description="Generic panteón: coordinator + specialised bots (opt-in)",
-            args_hint="[list|show id|plan ids|create ids confirm|team ids confirm]")
+            args_hint="[list|status|enrol names confirm|unenrol names confirm|show id|plan ids|create ids confirm|team ids confirm]")
         ctx.register_command(
             "pantheon", _on_panteon_en,
             description="Pantheon: coordinator + specialised bots (opt-in)",
-            args_hint="[list|show id|plan ids|create ids confirm|team ids confirm]")
+            args_hint="[list|status|enrol names confirm|unenrol names confirm|show id|plan ids|create ids confirm|team ids confirm]")
     except Exception as exc:
         logger.info("%s: /panteon not registered (%s)", PLUGIN_ID, exc)
 
