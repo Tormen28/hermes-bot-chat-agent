@@ -237,7 +237,7 @@ def core_create(name: str, *, soul: str, description: str, preset: str = "", lan
     """Queue ONE profile for the Desktop half and wait a bounded time for its answer. Only called
     after the user said yes (auto offer) or typed ``confirm`` (slash command). Raises when the
     Desktop half is not there or does not answer: the command then prints the terminal lines."""
-    import panteon_auto as auto
+    import desktop_queue as auto
     if not auto.desktop_ready():
         raise RuntimeError("the Desktop half is not active (enable it in Capabilities → Plugins)")
     req = auto.enqueue_request(preset or name, name, lang=lang, clone_from=clone_from)

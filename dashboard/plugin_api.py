@@ -26,7 +26,7 @@ def get_status() -> dict:
     except Exception:
         pass
     try:
-        import panteon_auto
+        import desktop_queue as panteon_auto
         data = dict(data)
         data["panteon_requests"] = panteon_auto.pending_requests()
     except Exception:
@@ -37,7 +37,7 @@ def get_status() -> dict:
 def hello() -> dict:
     """The Desktop half is alive (it can run ``profiles.create``): lets the plugin offer specialists."""
     try:
-        import panteon_auto
+        import desktop_queue as panteon_auto
         panteon_auto.mark_desktop_seen()
         return {"ok": True, "panteon_requests": panteon_auto.pending_requests()}
     except Exception:
@@ -46,7 +46,7 @@ def hello() -> dict:
 
 def record_result(body: dict) -> dict:
     try:
-        import panteon_auto
+        import desktop_queue as panteon_auto
         body = body if isinstance(body, dict) else {}
         ok = panteon_auto.record_result(str(body.get("id") or ""), bool(body.get("ok")),
                                         error=str(body.get("error") or ""))

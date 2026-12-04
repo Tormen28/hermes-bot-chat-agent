@@ -7,7 +7,21 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-import background_tasks as _bgt
+
+
+_STATUS_LABELS = {
+    "en": {"received": "Received", "queued": "Queued", "working": "Working", "waiting": "Waiting",
+           "blocked": "Blocked", "ready": "Ready", "error": "Error", "cancelled": "Cancelled"},
+    "es": {"received": "Recibido", "queued": "En cola", "working": "Trabajando", "waiting": "Esperando",
+           "blocked": "Bloqueado", "ready": "Listo", "error": "Error", "cancelled": "Cancelado"},
+}
+
+
+def label_for(status: str, lang: str = "en") -> str:
+    """Display label for a kanban task state (moved here when background_tasks was retired)."""
+    table = _STATUS_LABELS["es" if str(lang or "").lower().startswith("es") else "en"]
+    return table.get(str(status or ""), str(status or ""))
+
 
 _HEAD = {"en": "[Status]", "es": "[Estado]"}
 

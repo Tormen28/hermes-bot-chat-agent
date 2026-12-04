@@ -26,7 +26,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from team_flow import god_keys, normalize_gods
 
 
 class TeamConfigError(ValueError):
@@ -75,3 +74,28 @@ def resolve_team(raw: Any) -> dict[str, Any]:
         "source": source,
         "legacy_gods": legacy,
     }
+
+# -- roster helpers (moved here when team_flow was retired in v1.0) --------------------------
+
+def normalize_gods(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        parts = [p.strip() for p in raw.split(",")]
+    elif isinstance(raw, (list, tuple)):
+        parts = [str(p).strip() for p in raw]
+    else:
+        parts = []
+    out: list[str] = []
+    seen: set[str] = set()
+    for name in parts:
+        if not name:
+            continue
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(name)
+    return out
+
+
+def god_keys(names: list[str]) -> set[str]:
+    return {n.lower() for n in names}
