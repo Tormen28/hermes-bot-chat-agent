@@ -471,12 +471,9 @@ def _hermes_home(home: Optional[Path] = None) -> Path:
 
 
 def _yaml():
-    try:
-        import hermes_yaml as y
-        return y
-    except Exception:
-        import yaml as y  # noqa: F811
-        return y
+    """PyYAML, the one YAML the core itself depends on. No private core module."""
+    import yaml
+    return yaml
 
 
 def _profile_file(name: str, home: Optional[Path] = None) -> Path:
