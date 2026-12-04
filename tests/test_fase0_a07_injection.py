@@ -32,13 +32,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[1]
-if "hermes_panteon" not in sys.modules:
-    spec = importlib.util.spec_from_file_location("hermes_panteon", ROOT / "__init__.py")
+if "bot_chat_agent" not in sys.modules:
+    spec = importlib.util.spec_from_file_location("bot_chat_agent", ROOT / "__init__.py")
     bca = importlib.util.module_from_spec(spec)
-    sys.modules["hermes_panteon"] = bca
+    sys.modules["bot_chat_agent"] = bca
     spec.loader.exec_module(bca)
 else:
-    bca = sys.modules["hermes_panteon"]
+    bca = sys.modules["bot_chat_agent"]
 
 
 class FakeCtx:

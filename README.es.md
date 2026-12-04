@@ -33,24 +33,24 @@ muestra.** No reimplementa transporte, entrega ni memoria: eso es del core.
 ## Instalar y encender
 
 ```bash
-hermes plugins install Tormen28/hermes-panteon
-hermes plugins enable hermes-panteon
+hermes plugins install Tormen28/hermes-bot-chat-agent
+hermes plugins enable bot-chat-agent
 ```
 
 Desde una carpeta local:
 
 ```bash
 # Shorthand de GitHub (funciona en cualquier sistema)
-hermes plugins install Tormen28/hermes-panteon
+hermes plugins install Tormen28/hermes-bot-chat-agent
 ```
 
 En Windows, `hermes plugins install file:///C:/ruta` falla en v0.23 (git lo lee como
 `/C:/ruta`). Usa el shorthand de GitHub, o copia la carpeta a mano y habilítala:
 
 ```bash
-cp -r /ruta/a/hermes-panteon "$HOME/AppData/Local/hermes/plugins/hermes-panteon"   # Windows
-cp -r /ruta/a/hermes-panteon "$HOME/.hermes/plugins/hermes-panteon"                # Linux/macOS
-hermes plugins enable hermes-panteon
+cp -r /ruta/a/hermes-bot-chat-agent "$HOME/AppData/Local/hermes/plugins/bot-chat-agent"   # Windows
+cp -r /ruta/a/hermes-bot-chat-agent "$HOME/.hermes/plugins/bot-chat-agent"                # Linux/macOS
+hermes plugins enable bot-chat-agent
 ```
 
 Requiere Hermes **0.23.6 o superior**: ahí vive el bus de agentes.
@@ -75,7 +75,7 @@ bus lo inventa este plugin: es el del core. El plugin escribe la marca y le ense
 cuándo usarlo.
 
 La mitad Desktop (tarjeta de estado, creación de perfiles) es **opcional dentro de la app**:
-**Capacidades → Plugins → Hermes Panteón** → **On**. Sin ella sigues teniendo estilo, guardia y
+**Plugins & skills → Hermes Panteón** → **On**. Sin ella sigues teniendo estilo, guardia y
 los comandos de enrolamiento; lo único que no tienes es la tarjeta.
 
 ## Comandos
@@ -136,9 +136,10 @@ oferta automática de especialistas (`panteon_auto`), el motor de contexto, el p
 espejo de tareas programadas, la memoria propia (`/memoria`, `/botmemory`) y la tarjeta de
 proyecto.
 
-**Si vienes de la 0.3:** tus datos se **copian** (nunca se mueven ni se borran) de
-`<HERMES_HOME>/bot-chat-agent/` a `<HERMES_HOME>/hermes-panteon/` al cargar por primera vez, con
-un marcador `MIGRATED-FROM-bot-chat-agent.txt`. Volver a la 0.3 sigue encontrando su carpeta.
+**Si vienes de la 0.3:** no se mueve nada. El id del plugin y la carpeta de datos no cambian
+(`<HERMES_HOME>/bot-chat-agent/`), así que `hermes plugins update` reemplaza el código en su
+sitio. Tus `memory.db` y `deliveries.db` siguen en disco intactos — la 1.0 simplemente deja de
+leerlos.
 
 ## Configuración
 
@@ -147,7 +148,7 @@ En `config.yaml` (todo opcional; valores por defecto):
 ```yaml
 plugins:
   entries:
-    hermes-panteon:
+    bot-chat-agent:
       settings:
         bot_chat_title: "Bot Chat"
         language: auto          # auto = sigue el idioma en que escribes | en | es | fr | pt | de
@@ -178,12 +179,12 @@ red y recordado por sesión). `language: es` fuerza uno.
 **Desactivar / desinstalar.**
 
 ```bash
-hermes plugins disable hermes-panteon
-hermes plugins remove hermes-panteon
+hermes plugins disable bot-chat-agent
+hermes plugins remove bot-chat-agent
 ```
 
-`plugins remove` se lleva la mitad Python; tus datos en `<HERMES_HOME>/hermes-panteon/` y la mitad
-Desktop en `<HERMES_HOME>/desktop-plugins/hermes-panteon/` se quedan hasta que los borres.
+`plugins remove` se lleva la mitad Python; tus datos en `<HERMES_HOME>/bot-chat-agent/` y la mitad
+Desktop en `<HERMES_HOME>/desktop-plugins/bot-chat-agent/` se quedan hasta que los borres.
 
 ## Límites honestos
 

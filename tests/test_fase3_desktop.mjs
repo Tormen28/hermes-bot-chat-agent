@@ -100,7 +100,7 @@ test('canonicalIdsFrom still finds Bot Chat sessions', () => {
 
 test('labelFor and shortError unchanged', () => {
   assert.equal(labelFor('es', 'kanban_create'), 'Asignando a un compañero')
-  assert.equal(shortError('[hermes-panteon] Blocked: x\nsecond line'), 'Blocked: x')
+  assert.equal(shortError('[bot-chat-agent] Blocked: x\nsecond line'), 'Blocked: x')
 })
 
 test('status panel suffix is idle-visible and does not alter existing phases without panel', () => {

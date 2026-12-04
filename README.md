@@ -33,24 +33,24 @@ the result.** It does not re-implement transport, delivery or memory — the cor
 ## Install and turn it on
 
 ```bash
-hermes plugins install Tormen28/hermes-panteon     # GitHub shorthand: latest
-hermes plugins enable hermes-panteon
+hermes plugins install Tormen28/hermes-bot-chat-agent     # GitHub shorthand: latest
+hermes plugins enable bot-chat-agent
 ```
 
 From a local checkout:
 
 ```bash
 # Git shorthand (works on every OS)
-hermes plugins install Tormen28/hermes-panteon
+hermes plugins install Tormen28/hermes-bot-chat-agent
 ```
 
 On Windows, `hermes plugins install file:///C:/path` fails in v0.23 (git reads it as
 `/C:/path`). Use the GitHub shorthand, or copy the checkout by hand and enable it:
 
 ```bash
-cp -r /path/to/hermes-panteon "$HOME/AppData/Local/hermes/plugins/hermes-panteon"   # Windows
-cp -r /path/to/hermes-panteon "$HOME/.hermes/plugins/hermes-panteon"                # Linux/macOS
-hermes plugins enable hermes-panteon
+cp -r /path/to/hermes-bot-chat-agent "$HOME/AppData/Local/hermes/plugins/bot-chat-agent"   # Windows
+cp -r /path/to/hermes-bot-chat-agent "$HOME/.hermes/plugins/bot-chat-agent"                # Linux/macOS
+hermes plugins enable bot-chat-agent
 ```
 
 Requires Hermes **0.23.6 or newer** — that is where the agent bus lives.
@@ -73,8 +73,8 @@ From there any enrolled agent can `message_agent` any other, and the reply comes
 background completion the coordinator relays to you. Nothing about the bus is invented by this
 plugin: it is the core's own. The plugin writes the marker and teaches the model when to use it.
 
-The Desktop half (status card, profile creation) is **opt-in in the app**: **Capabilities →
-Plugins → Hermes Panteón** → **On**. Without it you still get style, guard and the enrolment
+The Desktop half (status card, profile creation) is **opt-in in the app**: **Plugins &
+skills** → **Hermes Panteón** → **On**. Without it you still get style, guard and the enrolment
 commands; you just do not get the card.
 
 ## Commands
@@ -142,9 +142,9 @@ Removed because the core covers it, or because it duplicated the bus: a parallel
 specialist offer (`panteon_auto`), the context engine, the cron bridge, the scheduled-task
 mirror, local memory (`/memoria`, `/botmemory`) and the project card.
 
-**Coming from 0.3:** your data is **copied** (never moved, never deleted) from
-`<HERMES_HOME>/bot-chat-agent/` to `<HERMES_HOME>/hermes-panteon/` on first load, with a
-`MIGRATED-FROM-bot-chat-agent.txt` marker. A rollback to 0.3 still finds its old directory.
+**Coming from 0.3:** nothing moves. The plugin id and the data directory are unchanged
+(`<HERMES_HOME>/bot-chat-agent/`), so `hermes plugins update` swaps the code in place. Your
+`memory.db` and `deliveries.db` stay on disk untouched — v1.0 simply stops reading them.
 
 ## Configuration
 
@@ -153,7 +153,7 @@ In `config.yaml` (all optional; defaults shown):
 ```yaml
 plugins:
   entries:
-    hermes-panteon:
+    bot-chat-agent:
       settings:
         bot_chat_title: "Bot Chat"
         language: auto          # auto = follow the language you write in | en | es | fr | pt | de
@@ -184,12 +184,12 @@ offline and remembered per session). `language: es` forces one.
 **Disable / uninstall.**
 
 ```bash
-hermes plugins disable hermes-panteon
-hermes plugins remove hermes-panteon
+hermes plugins disable bot-chat-agent
+hermes plugins remove bot-chat-agent
 ```
 
-`plugins remove` takes out the Python half; your data in `<HERMES_HOME>/hermes-panteon/` and the
-Desktop half in `<HERMES_HOME>/desktop-plugins/hermes-panteon/` stay until you delete them.
+`plugins remove` takes out the Python half; your data in `<HERMES_HOME>/bot-chat-agent/` and the
+Desktop half in `<HERMES_HOME>/desktop-plugins/bot-chat-agent/` stay until you delete them.
 
 ## Honest limits
 
@@ -240,8 +240,8 @@ que pasa después y te lo muestra.**
 ### Instalar y encender
 
 ```bash
-hermes plugins install Tormen28/hermes-panteon
-hermes plugins enable hermes-panteon
+hermes plugins install Tormen28/hermes-bot-chat-agent
+hermes plugins enable bot-chat-agent
 ```
 
 ```
@@ -255,7 +255,7 @@ vuelve como una notificación de segundo plano.
 ### Migración desde 0.3
 
 Tus datos se **copian** (nunca se mueven ni se borran) de `<HERMES_HOME>/bot-chat-agent/` a
-`<HERMES_HOME>/hermes-panteon/` al cargar por primera vez, con un marcador
+`<HERMES_HOME>/bot-chat-agent/` al cargar por primera vez, con un marcador
 `MIGRATED-FROM-bot-chat-agent.txt`. Volver a 0.3 sigue encontrando su carpeta.
 
 ### Lo que ya no hace

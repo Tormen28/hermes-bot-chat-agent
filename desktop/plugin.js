@@ -201,7 +201,7 @@ export function labelFor(lang, toolName) {
 }
 
 export function shortError(raw, maxLen = 68) {
-  const first = String(raw || '').replace(/\[hermes-panteon\]\s*/i, '').split(/\r?\n/)[0].trim()
+  const first = String(raw || '').replace(/\[bot-chat-agent\]\s*/i, '').split(/\r?\n/)[0].trim()
   if (!first) return ''
   return first.length > maxLen ? `${first.slice(0, maxLen - 1).trimEnd()}…` : first
 }
@@ -716,7 +716,7 @@ function setup(ctx) {
     render()
   }
 
-  ctx.register({ id: 'hermes-panteon-status', area: COMPOSER_AREAS.top, order: 5,
+  ctx.register({ id: 'bot-chat-agent-status', area: COMPOSER_AREAS.top, order: 5,
     render: () => jsx(StatusBar, {}) })
 
   let stopPoll = () => {}
@@ -848,7 +848,7 @@ function setup(ctx) {
       const errRaw = payload && (payload.error || (payload.status === 'error' ? payload.message : ''))
       const msg = String((payload && (payload.message || payload.error || payload.result_text || payload.summary || resStr)) || '')
       const team = applyTeamEvent({ teamWait, notice, queued, working, ready, cardBlocked }, name, payload || {})
-      if (team && !(msg.includes('[hermes-panteon]') || name.includes('approval') || name.includes('permission') || tool === 'clarify')) {
+      if (team && !(msg.includes('[bot-chat-agent]') || name.includes('approval') || name.includes('permission') || tool === 'clarify')) {
         teamWait = team.teamWait || ''
         notice = team.notice || ''
         queued = team.queued || ''
@@ -862,10 +862,10 @@ function setup(ctx) {
         render()
         return
       }
-      if (msg.includes('[hermes-panteon]') || name.includes('approval') || name.includes('permission') || tool === 'clarify') {
+      if (msg.includes('[bot-chat-agent]') || name.includes('approval') || name.includes('permission') || tool === 'clarify') {
         blocked = true
         error = ''
-        detail = msg.includes('[hermes-panteon]') ? msg.replace(/^.*?(?:Blocked:|Bloqueado:)\s*/i, '').replace(/\s*(?:Ask the user|Pide aprobación).*$/i, '') : ''
+        detail = msg.includes('[bot-chat-agent]') ? msg.replace(/^.*?(?:Blocked:|Bloqueado:)\s*/i, '').replace(/\s*(?:Ask the user|Pide aprobación).*$/i, '') : ''
         render()
         return
       }
@@ -898,7 +898,7 @@ function setup(ctx) {
 }
 
 export default {
-  id: 'hermes-panteon',
+  id: 'bot-chat-agent',
   name: 'Hermes Panteón',
   description: 'Bot Chat only: Working, Queued, Waiting for your OK, Waiting on a teammate, Ready (results waiting), Blocked card, Done, or Error. Reasoning collapsed by default.',
   defaultEnabled: true,

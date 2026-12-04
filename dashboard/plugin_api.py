@@ -1,6 +1,6 @@
 """Desktop/dashboard API for the live status card.
 
-Mounted by the Hermes gateway at ``/api/plugins/hermes-panteon`` when
+Mounted by the Hermes gateway at ``/api/plugins/bot-chat-agent`` when
 ``dashboard/manifest.json`` declares ``"api": "plugin_api.py"`` and the
 plugin is in ``plugins.enabled``. The Desktop half polls
 ``ctx.rest('/status')``. Fail-open: a missing file or import returns a

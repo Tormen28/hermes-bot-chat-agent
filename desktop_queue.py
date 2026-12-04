@@ -1,7 +1,7 @@
 """Desktop creation queue: how a queued profile reaches the stock Bots panel.
 
 Split out of the old ``panteon_auto`` module when the automatic offer was retired (v1.0 of
-hermes-panteon). The plugin never creates a profile by itself: ``panteon.core_create`` enqueues one
+bot-chat-agent). The plugin never creates a profile by itself: ``panteon.core_create`` enqueues one
 request here, the Desktop half picks it up from the plugin status feed and calls the stock
 ``profiles.create`` gateway RPC, then reports back through ``record_result``.
 
@@ -40,7 +40,7 @@ def bot_meta_for(preset: str, now_ms: int | None = None) -> dict[str, Any]:
 
 def state_path(home: Path | None = None) -> Path:
     import status_panel
-    return status_panel._home(home) / "hermes-panteon" / STATE_FILENAME
+    return status_panel._home(home) / "bot-chat-agent" / STATE_FILENAME
 
 
 def load_state(path: Path | None = None) -> dict[str, Any]:

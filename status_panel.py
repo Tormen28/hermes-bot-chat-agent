@@ -208,7 +208,7 @@ def _home(home: Path | None = None) -> Path:
 
 
 def status_path(home: Path | None = None) -> Path:
-    return _home(home) / "hermes-panteon" / STATUS_FILENAME
+    return _home(home) / "bot-chat-agent" / STATUS_FILENAME
 
 
 def elapsed_seconds(started_at: Any, now: float | None = None) -> int:

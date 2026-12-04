@@ -22,16 +22,16 @@ def main() -> int:
     grant = "--grant" in sys.argv
     home = Path(tempfile.mkdtemp(prefix="bca-realcore-"))
     os.environ["HERMES_HOME"] = str(home)
-    dst = home / "plugins" / "hermes-panteon"
+    dst = home / "plugins" / "bot-chat-agent"
     shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", "tests", "docs", "demo"))
-    cfg = ["plugins:", "  enabled:", "    - hermes-panteon"]
+    cfg = ["plugins:", "  enabled:", "    - bot-chat-agent"]
     (home / "config.yaml").write_text("\n".join(cfg) + "\n", encoding="utf-8")
     sys.path.insert(0, str(core))
     from hermes_cli import plugins as P  # noqa: E402
 
     mgr = P.PluginManager()
     mgr.discover_and_load(force=True)
-    info = mgr._plugins.get("hermes-panteon")
+    info = mgr._plugins.get("bot-chat-agent")
     out = {"core": str(core), "loaded": bool(info), "error": getattr(info, "error", None),
            "enabled": getattr(info, "enabled", None)}
     if info:
@@ -47,8 +47,8 @@ def main() -> int:
     out["core_has_record_delegation_delivery"] = bool(ctx_cls and hasattr(ctx_cls, "record_delegation_delivery"))
     out["core_has_read_session"] = bool(ctx_cls and hasattr(ctx_cls, "read_session"))
     try:
-        mod = sys.modules.get("hermes_plugins.hermes_panteon") or next(
-            (m for n, m in sys.modules.items() if n.endswith("hermes_panteon") and hasattr(m, "PLUGIN_ID")), None)
+        mod = sys.modules.get("hermes_plugins.bot_chat_agent") or next(
+            (m for n, m in sys.modules.items() if n.endswith("bot_chat_agent") and hasattr(m, "PLUGIN_ID")), None)
         out["plugin_id"] = getattr(mod, "PLUGIN_ID", None) if mod else None
     except Exception as exc:
         out["plugin_id"] = f"error: {exc!r}"
@@ -67,7 +67,7 @@ def main() -> int:
         import hermes_yaml as yaml
         out["config_after"] = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
         out["profiles_dirs"] = sorted(p.name for p in (home / "profiles").iterdir()) if (home / "profiles").is_dir() else []
-        mod = next((m for n, m in sys.modules.items() if n.endswith("hermes_panteon") and hasattr(m, "_team")), None)
+        mod = next((m for n, m in sys.modules.items() if n.endswith("bot_chat_agent") and hasattr(m, "_team")), None)
         try:
             out["team_seen_by_plugin"] = mod._team()["assignees"] if mod else None
         except Exception as exc:

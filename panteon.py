@@ -204,7 +204,7 @@ def cli_lines(ids: Iterable[str], prefix: str = "") -> list[str]:
 
 def config_snippet(names: Iterable[str]) -> str:
     items = ", ".join(names)
-    return ("plugins:\n  entries:\n    hermes-panteon:\n      settings:\n"
+    return ("plugins:\n  entries:\n    bot-chat-agent:\n      settings:\n"
             f"        team:\n          assignees: [{items}]")
 
 
@@ -241,7 +241,7 @@ def core_create(name: str, *, soul: str, description: str, preset: str = "", lan
     Desktop half is not there or does not answer: the command then prints the terminal lines."""
     import desktop_queue as auto
     if not auto.desktop_ready():
-        raise RuntimeError("the Desktop half is not active (enable it in Capabilities → Plugins)")
+        raise RuntimeError("the Desktop half is not active (enable it in Plugins & skills)")
     req = auto.enqueue_request(preset or name, name, lang=lang, clone_from=clone_from)
     result = auto.wait_for_result(req["id"], wait_seconds)
     if result == "created":
@@ -318,7 +318,7 @@ _T = {
         "team_nocfg": ("This Hermes cannot write plugin settings from a command. Paste this "
                        "into config.yaml:"),
         "team_missing": "These profiles do not exist yet: {m}. Run /panteon create first.",
-        "core_missing": "The Desktop half of this plugin is not active (enable it in Capabilities → Plugins), so profiles cannot be created from here. Run the lines below in a terminal:",
+        "core_missing": "The Desktop half of this plugin is not active (enable it in Plugins & skills), so profiles cannot be created from here. Run the lines below in a terminal:",
     },
     "es": {
         "title": "Panteón — coordinador + bots especializados (opcional)",
@@ -351,7 +351,7 @@ _T = {
         "team_nocfg": ("Este Hermes no deja escribir ajustes del plugin desde un comando. Pega "
                        "esto en config.yaml:"),
         "team_missing": "Estos perfiles aún no existen: {m}. Corre /panteon create primero.",
-        "core_missing": "La mitad de escritorio de este plugin no está activa (actívala en Capabilities → Plugins), así que no se pueden crear perfiles desde aquí. Corre estas líneas en una terminal:",
+        "core_missing": "La mitad de escritorio de este plugin no está activa (actívala en Plugins & skills), así que no se pueden crear perfiles desde aquí. Corre estas líneas en una terminal:",
     },
     "fr": {
         "title": "Panthéon — coordinateur + bots spécialisés (optionnel)",
@@ -379,7 +379,7 @@ _T = {
         "team_ok": "team.assignees est maintenant : {n}.", "team_off": "team.assignees vidé : retour au mode solo.",
         "team_nocfg": "Ce Hermes ne permet pas d'écrire les réglages du plugin depuis une commande. Colle ceci dans config.yaml :",
         "team_missing": "Ces profils n'existent pas encore : {m}. Lance d'abord /panteon create.",
-        "core_missing": "La moitié Desktop de ce plugin n'est pas active (active-la dans Capabilities → Plugins), donc les profils ne peuvent pas être créés d'ici. Lance les lignes ci-dessous dans un terminal :",
+        "core_missing": "La moitié Desktop de ce plugin n'est pas active (active-la dans Plugins & skills), donc les profils ne peuvent pas être créés d'ici. Lance les lignes ci-dessous dans un terminal :",
     },
     "pt": {
         "title": "Panteão — coordenador + bots especializados (opcional)",
@@ -407,7 +407,7 @@ _T = {
         "team_ok": "team.assignees agora é: {n}.", "team_off": "team.assignees esvaziado: volta o modo solo.",
         "team_nocfg": "Este Hermes não permite escrever as configurações do plugin por comando. Cole isto no config.yaml:",
         "team_missing": "Estes perfis ainda não existem: {m}. Rode /panteon create primeiro.",
-        "core_missing": "A metade Desktop deste plugin não está ativa (ative em Capabilities → Plugins), então não dá para criar perfis daqui. Rode as linhas abaixo em um terminal:",
+        "core_missing": "A metade Desktop deste plugin não está ativa (ative em Plugins & skills), então não dá para criar perfis daqui. Rode as linhas abaixo em um terminal:",
     },
     "de": {
         "title": "Panteón — Koordinator + spezialisierte Bots (optional)",
@@ -435,7 +435,7 @@ _T = {
         "team_ok": "team.assignees ist jetzt: {n}.", "team_off": "team.assignees geleert: wieder Einzelbetrieb.",
         "team_nocfg": "Dieses Hermes erlaubt keine Plugin-Einstellungen per Befehl. Füge das in config.yaml ein:",
         "team_missing": "Diese Profile existieren noch nicht: {m}. Führe zuerst /panteon create aus.",
-        "core_missing": "Die Desktop-Hälfte dieses Plugins ist nicht aktiv (aktiviere sie unter Capabilities → Plugins), daher können von hier keine Profile erstellt werden. Führe die Zeilen unten in einem Terminal aus:",
+        "core_missing": "Die Desktop-Hälfte dieses Plugins ist nicht aktiv (aktiviere sie unter Plugins & skills), daher können von hier keine Profile erstellt werden. Führe die Zeilen unten in einem Terminal aus:",
     },
 }
 

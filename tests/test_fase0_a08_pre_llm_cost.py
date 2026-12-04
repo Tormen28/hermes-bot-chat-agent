@@ -58,13 +58,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[1]
-if "hermes_panteon" not in sys.modules:
-    spec = importlib.util.spec_from_file_location("hermes_panteon", ROOT / "__init__.py")
+if "bot_chat_agent" not in sys.modules:
+    spec = importlib.util.spec_from_file_location("bot_chat_agent", ROOT / "__init__.py")
     bca = importlib.util.module_from_spec(spec)
-    sys.modules["hermes_panteon"] = bca
+    sys.modules["bot_chat_agent"] = bca
     spec.loader.exec_module(bca)
 else:
-    bca = sys.modules["hermes_panteon"]
+    bca = sys.modules["bot_chat_agent"]
 
 
 class FakeCtx:
@@ -104,7 +104,7 @@ def build_home(with_cards=False, with_pending=False):
 
 
 def inject(cfg, home):
-    # Igual que los tests propios del repo (test_hermes_panteon.py): se
+    # Igual que los tests propios del repo (test_bot_chat_agent.py): se
     # parchea bca._state_db para apuntar a la state.db temporal, porque
     # ese módulo lo deja parcheado a su propia DB y nunca lo restaura.
     os.environ["HERMES_HOME"] = str(home)

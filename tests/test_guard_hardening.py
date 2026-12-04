@@ -15,13 +15,13 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-if "hermes_panteon" not in sys.modules:
-    spec = importlib.util.spec_from_file_location("hermes_panteon", ROOT / "__init__.py")
+if "bot_chat_agent" not in sys.modules:
+    spec = importlib.util.spec_from_file_location("bot_chat_agent", ROOT / "__init__.py")
     bca = importlib.util.module_from_spec(spec)
-    sys.modules["hermes_panteon"] = bca
+    sys.modules["bot_chat_agent"] = bca
     spec.loader.exec_module(bca)
 else:
-    bca = sys.modules["hermes_panteon"]
+    bca = sys.modules["bot_chat_agent"]
 
 import guard_rules  # noqa: E402
 import untrusted  # noqa: E402
@@ -81,7 +81,7 @@ class TestEvasionsBlocked(unittest.TestCase):
             for rule in ("obfuscated_exec", "memory_injection", "external_sends", "deletes"):
                 msg = bca.block_message(rule)
                 self.assertIn(rule, bca.MSG[lang])  # a sentence, never the bare key
-                self.assertTrue(msg.startswith("[hermes-panteon]"), msg)
+                self.assertTrue(msg.startswith("[bot-chat-agent]"), msg)
                 self.assertGreater(len(msg), 60)
 
 

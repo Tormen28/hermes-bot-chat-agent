@@ -1,10 +1,10 @@
-name: hermes-panteon
+name: bot-chat-agent
 label: Hermes Panteón
 kind: standalone
 version: 1.0.0
 author: "Tormen28"
 license: MIT
-homepage: "https://github.com/Tormen28/hermes-panteon"
+homepage: "https://github.com/Tormen28/hermes-bot-chat-agent"
 description: >
   "The Pantheon that talks": makes a bot's canonical "Bot Chat" session the place
   where agents are created, talked to and delegated to. Keeps a configurable safety

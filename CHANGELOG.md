@@ -2,19 +2,19 @@
 
 ## 1.0.0 - 2026-12-04
 
-**The plugin is now `hermes-panteon` (display: Hermes Panteón), and its product is the Pantheon itself.** Hermes 0.23.6 already ships the agent bus — `bots/dm_delivery.py`, `bots/live_delivery.py`, `bots/relay.py`, `bots/roster_probe.py`, the `message_agent` tool, the native teammate-waits card and the loop brakes in `agent/bot_chain.py` + `gateway/bot_loop_guard.py`. 0.3.0 re-implemented much of that inside the plugin. v1.0 stops duplicating it and becomes the layer that **turns the bus on, governs it and makes it visible**: create agents, make them talk, delegate work, watch what happens.
+**Same plugin, new product: the Pantheon.** The package keeps its id `bot-chat-agent` (so existing installs, `plugins.entries.bot-chat-agent` settings and `hermes plugins update` keep working); only the display name changes to **Hermes Panteón**. Hermes 0.23.6 already ships the agent bus — `bots/dm_delivery.py`, `bots/live_delivery.py`, `bots/relay.py`, `bots/roster_probe.py`, the `message_agent` tool, the native teammate-waits card and the loop brakes in `agent/bot_chain.py` + `gateway/bot_loop_guard.py`. 0.3.0 re-implemented much of that inside the plugin. v1.0 stops duplicating it and becomes the layer that **turns the bus on, governs it and makes it visible**: create agents, make them talk, delegate work, watch what happens.
 
-**The two doors this plugin opens.** A Bot Chat session only gets the roster and `message_agent` when (a) the session title is `Bot Chat` and (b) at least one profile carries `ui_meta['hermes-bots']` in its `profile.yaml`. Most installs have neither, so the Pantheon stays mute. v1.0 writes that marker for you (`/panteon enrol <profile>` and the Desktop card) and documents the rest.
+**The two doors this plugin opens.** A Bot Chat session only gets the roster and `message_agent` when (a) the session title is `Bot Chat` and (b) at least one profile carries `ui_meta['hermes-bots']` in its `profile.yaml`. Most installs have neither, so the Pantheon stays mute. v1.0 writes that marker for you (`/panteon enrol <profile> confirm`) and reports the state with `/panteon status`.
 
 **Removed (now the core's job)** — ~7,000 lines and 13 modules deleted: `delivery_store` (1,705 lines of parallel delivery), `durable_destination`, `background_tasks`, `team_flow` (mailbox), `panteon_auto` (automatic specialist offers), `context_engine`/`context_sections`/`context_budget`, `cron_bridge`, `scheduled_tasks`, `bot_chat_memory` + `memory_command` (`/memoria`, `/botmemory`), `project_card`. Commands `/memoria` and `/botmemory` are gone; the core's own memory covers that ground.
 
 **Kept** — the guard (`guard_rules`, `untrusted`, presets, `scope: bot_chat | all`), the short acknowledgement-then-work style, `pending_asks`, the live status card (`status_panel`), the `/panteon` + `/pantheon` commands (now over `panteon.py` + the new `desktop_queue.py`) and a new `kanban_guard.py`: anti-direct-write on `kanban.db`, anti-spoof, refuse to close a card a teammate still owns (parent with an open child), and deterministic `idempotency_key` on `kanban_create` using `team_config` only.
 
-**Renames and migration.** `plugin.yaml` name `hermes-panteon`, label `Hermes Panteón`, version `1.0.0`, `requires_hermes: ">=0.23.6"`. `PLUGIN_ID`, dashboard id and the Desktop widget id follow. On first load the plugin **copies** (never moves, never deletes) `<HERMES_HOME>/bot-chat-agent/` to `<HERMES_HOME>/hermes-panteon/` and drops a `MIGRATED-FROM-bot-chat-agent.txt` marker, so a rollback to 0.3 still finds its data.
+**Upgrading is a no-op for data.** The id and the data directory are unchanged (`<HERMES_HOME>/bot-chat-agent/`); nothing is migrated, moved or deleted. `memory.db` and `deliveries.db` from 0.3 stay on disk untouched, but v1.0 no longer reads them.
 
-**Catalog.** This release replaces the `bot-chat-agent.yaml` entry: `hermes-panteon.yaml`, same repository, new name. There is only one plugin — this is its v1.0, not a second product.
+**Catalog.** This release updates the existing `bot-chat-agent.yaml` entry in place (same `name`, same repo, new `sha`, `version: "1.0.0"`, `requires_hermes: ">=0.23.6"`). It is not a new listing and nothing is retired.
 
-**Tests:** 218 passed, 6 skipped. The 15 new tests cover enrolment: marker written, idempotent, backup kept, unenrol removes only our key, `status` reports on/off, missing profile, deleted profiles ignored.
+**Tests:** 219 passed, 6 skipped. The 16 new tests cover enrolment: marker written, idempotent, backup kept, unenrol removes only our key, `status` reports on/off, missing profile, deleted profiles ignored, and no restart hint when nothing changed.
 
 ## 0.3.0 - 2026-11-10
 
@@ -29,7 +29,7 @@ Unified release (everything since the 0.2.0 pin `2bc1ba3`). Published: `main` is
 - **Memory fix:** the Spanish cue `Decisión:` (with accent) was not recognised, so such decisions were never stored (found in the live two-session run). Verified live: a decision saved in one Bot Chat session is injected in a new, separate one.
 - **Public plugin surfaces only (catalog rule 9).** `cron_bridge.py` no longer imports `cron.*` (writes go through the core's `cronjob_manage` tool via `tools.registry`); `context_engine.py` no longer imports `agent.context_compressor` (delegates when reachable, else a small deterministic `LocalCompactor`); profile creation no longer imports `hermes_cli.profiles`. `hermes plugins validate` has no rule-9 warnings and no scanner caution.
 - Desktop half: state labels localized in the card (`libre`, `en cola`, `listo`, …); theme-variable colours (works in light and dark themes); panteón request runner + heartbeat.
-- **Docs:** README EN/ES rewritten (Desktop half must be switched on in Capabilities → Plugins; panteón; memory; card; honest limits), real screenshots 05–12 from Hermes Webapp v0.23.1 (simulated model, stated), `docs/screenshots/README.md`.
+- **Docs:** README EN/ES rewritten (Desktop half must be switched on in Plugins & skills; panteón; memory; card; honest limits), real screenshots 05–12 from Hermes Webapp v0.23.1 (simulated model, stated), `docs/screenshots/README.md`.
 
 **Carried from the 0.3.0-dev cuts (all included)**
 

@@ -9,7 +9,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_hermes_panteon import Base, bca  # noqa: E402
+from test_bot_chat_agent import Base, bca  # noqa: E402
 
 import dm_delegations as dm  # noqa: E402
 import status_panel as sp  # noqa: E402
@@ -106,7 +106,7 @@ class ChatNotice(Base):
             note = data["bot_chat_note"]
             self.assertIn(f"in {names[lang]}", note, lang)
             self.assertIn("Do not retry", note)
-            self.assertNotIn("[hermes-panteon]", note, "the Desktop bar treats that marker as a guard block")
+            self.assertNotIn("[bot-chat-agent]", note, "the Desktop bar treats that marker as a guard block")
             self.assertIn("4", note)
 
     def test_each_reason_gets_a_notice(self):
@@ -132,8 +132,8 @@ class ChatNotice(Base):
         out = self.run_transform("fr")
         home = pathlib.Path(bca._hermes_home())
         dm.record_call({"target": "daedalus", "message": "x"}, out, session_id="bot", origin="Hermes",
-                       path=home / "hermes-panteon" / "dm-test.json")
-        rows = dm._load(home / "hermes-panteon" / "dm-test.json")
+                       path=home / "bot-chat-agent" / "dm-test.json")
+        rows = dm._load(home / "bot-chat-agent" / "dm-test.json")
         self.assertEqual(rows[-1]["reason"], "hop_limit")
 
 

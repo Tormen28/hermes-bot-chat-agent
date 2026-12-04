@@ -8,7 +8,7 @@ It never writes state.db or kanban.db and never reads .env, auth.json or any cre
 The guard only ever BLOCKS or adds an idempotency key; it never approves anything.
 With ``team.assignees`` empty (the default) this stays single-operator and does not invent teammates.
 
-v1.0 (hermes-panteon): delivery, durable waits and the bot-loop brakes are the core's
+v1.0 (bot-chat-agent): delivery, durable waits and the bot-loop brakes are the core's
 (``bots/dm_delivery.py``, ``bots/live_delivery.py``, ``bots/relay.py``,
 ``agent/bot_chain.py``, ``gateway/bot_loop_guard.py``). This plugin keeps only what is
 its own: the guard (``guard_rules`` + ``kanban_guard`` + ``untrusted``), the response
@@ -47,7 +47,7 @@ import lang_detect as _lang_detect  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-PLUGIN_ID = "hermes-panteon"
+PLUGIN_ID = "bot-chat-agent"
 DEFAULT_TITLE = "Bot Chat"
 _CACHE_TTL = 30.0
 
@@ -110,7 +110,7 @@ DEFAULTS: dict[str, Any] = {
     "team": {"assignees": []},
     "kanban_db": "",
     # Compact live status card (header in pre_llm_call, Desktop composer card that
-    # polls <HERMES_HOME>/hermes-panteon/status.json via the plugin API). Off with
+    # polls <HERMES_HOME>/bot-chat-agent/status.json via the plugin API). Off with
     # status_panel.enabled: false. A delegation with no progress past
     # stalled_after_seconds is marked stalled (default 2 min). Idle turns with
     # nothing to report add no injected text (style budget).
@@ -170,7 +170,7 @@ STYLE = {
 }
 MSG = {
     "en": {
-        "prefix": "[hermes-panteon] Blocked: ",
+        "prefix": "[bot-chat-agent] Blocked: ",
         "suffix": " Ask the user for explicit approval before retrying.",
         "secrets": "this touches secrets or credential files.",
         "deletes": "this deletes files or data.",
@@ -186,7 +186,7 @@ MSG = {
         "team_assignee": "background work can only be assigned to a configured profile.",
     },
     "es": {
-        "prefix": "[hermes-panteon] Bloqueado: ",
+        "prefix": "[bot-chat-agent] Bloqueado: ",
         "suffix": " Pide aprobación explícita al usuario antes de reintentar.",
         "secrets": "esto toca secretos o archivos de credenciales.",
         "deletes": "esto borra archivos o datos.",
@@ -240,7 +240,7 @@ _last_lang = ""
 
 
 def _lang_file() -> Path:
-    return _hermes_home() / "hermes-panteon" / "lang.json"
+    return _hermes_home() / "bot-chat-agent" / "lang.json"
 
 
 _persisted: Optional[str] = None
@@ -872,8 +872,8 @@ def _post_tool_call_observe(tool_name: str = "", args: Any = None, result: Any =
 # ---- A0.7: untrusted tool output ---------------------------------------
 _flagged: dict[str, list[str]] = {}
 _transform_registered = False
-_WRAP_MARK = "[hermes-panteon] This tool output contains instruction-like text"
-_WRAP_MARK_ES = "[hermes-panteon] La salida de esta herramienta contiene texto"
+_WRAP_MARK = "[bot-chat-agent] This tool output contains instruction-like text"
+_WRAP_MARK_ES = "[bot-chat-agent] La salida de esta herramienta contiene texto"
 
 
 def _flag_session(session_id: str, markers: list[str]) -> None:
@@ -948,8 +948,8 @@ def _on_transform_tool_result(tool_name: str = "", args: Any = None, result: Any
     except Exception as exc:
         logger.debug("%s: refusal notice skipped: %s", PLUGIN_ID, exc)
     try:
-        if not isinstance(result, str) or not result or result.startswith(("[hermes-panteon] This tool output",
-                                                                          "[hermes-panteon] La salida")):
+        if not isinstance(result, str) or not result or result.startswith(("[bot-chat-agent] This tool output",
+                                                                          "[bot-chat-agent] La salida")):
             return None
         if not _cfg("untrusted").get("wrap_tool_results", True):
             return None
@@ -1046,31 +1046,9 @@ def _register_commands(ctx: Any) -> None:
         logger.info("%s: /panteon not registered (%s)", PLUGIN_ID, exc)
 
 
-def _migrate_v03_data() -> None:
-    """Carry a 0.3 ``bot-chat-agent`` data dir over to the v1.0 name, once.
-
-    Copy, never move, and never delete: a downgrade keeps working and nothing the
-    user already had can be lost. Marker file makes the copy idempotent.
-    """
-    try:
-        home = _status_panel._home()
-        old, new = home / "bot-chat-agent", home / "hermes-panteon"
-        if not old.is_dir() or new.exists():
-            return
-        shutil.copytree(old, new)
-        (new / "MIGRATED-FROM-bot-chat-agent.txt").write_text(
-            "Copied from %s by hermes-panteon v1.0. The old directory is kept "
-            "untouched so a rollback to 0.3 still finds its data.\n" % old,
-            encoding="utf-8")
-        logger.info("%s: migrated data %s -> %s", PLUGIN_ID, old, new)
-    except Exception as exc:  # never break load over a migration
-        logger.debug("%s: data migration skipped: %s", PLUGIN_ID, exc)
-
-
 def register(ctx: Any) -> None:
     global _ctx
     _ctx = ctx
-    _migrate_v03_data()
     ctx.register_hook("pre_llm_call", _on_pre_llm_call)
     ctx.register_hook("pre_tool_call", _on_pre_tool_call)
     ctx.register_hook("post_tool_call", _on_post_tool_call)

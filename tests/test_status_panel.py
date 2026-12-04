@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_hermes_panteon import Base, bca  # noqa: E402
+from test_bot_chat_agent import Base, bca  # noqa: E402
 
 
 class TestStatusPanelRender(unittest.TestCase):
@@ -75,7 +75,7 @@ class TestStatusSnapshot(unittest.TestCase):
 
     def test_write_and_read_roundtrip(self):
         home = Path(tempfile.mkdtemp(prefix="bca-status-file-"))
-        path = home / "hermes-panteon" / "status.json"
+        path = home / "bot-chat-agent" / "status.json"
         payload = self.sp.snapshot(
             lang="es",
             origin="Padre",
@@ -201,7 +201,7 @@ class TestStatusWriterHook(Base):
         import status_panel as sp
         self.ctx.cfg["status_panel"] = {"enabled": False}
         self.ctx.hooks["pre_llm_call"](session_id="bot", turn_id="t0")
-        snap = sp.read_snapshot(self.home / "hermes-panteon" / "status.json")
+        snap = sp.read_snapshot(self.home / "bot-chat-agent" / "status.json")
         self.assertEqual(snap.get("enabled"), False)
 
 
@@ -210,7 +210,7 @@ class TestProfileLabel(unittest.TestCase):
 
     def setUp(self):
         import sys as _s
-        self.bca = _s.modules["hermes_panteon"]
+        self.bca = _s.modules["bot_chat_agent"]
         self._env = os.environ.get("HERMES_HOME")
         self._ctx = self.bca._ctx
 
