@@ -825,7 +825,11 @@ def _on_pre_tool_call(tool_name: str = "", args: Any = None, session_id: str = "
             args = kw.get("tool_args") or kw.get("arguments") or {}
         if not _in_scope(session_id, kw.get("parent_session_id")):
             return None
-        rule = check_tool_call(tool_name, args, f"{session_id}:{turn_id or task_id}")
+        # B4: without a turn id the key would be "sid:" (always truthy), so the
+        # one-question-per-turn rule would latch for the whole session and block
+        # every later clarify. No turn id means the rule cannot be applied.
+        turn_key = f"{session_id}:{turn_id or task_id}" if (turn_id or task_id) else ""
+        rule = check_tool_call(tool_name, args, turn_key)
         if rule:
             logger.info("%s: blocked %s (%s)", PLUGIN_ID, tool_name, rule)
             return {"action": "block", "message": block_message(rule)}
@@ -874,6 +878,11 @@ _flagged: dict[str, list[str]] = {}
 _transform_registered = False
 _WRAP_MARK = "[bot-chat-agent] This tool output contains instruction-like text"
 _WRAP_MARK_ES = "[bot-chat-agent] La salida de esta herramienta contiene texto"
+# Results this process already wrapped. A public prefix cannot be trusted as a
+# "already wrapped" signal: any tool output could fake it and skip the scan.
+# hashes are salted per process, so they cannot be forged either.
+_wrapped_hashes: set[int] = set()
+_WRAPPED_MAX = 512
 
 
 def _flag_session(session_id: str, markers: list[str]) -> None:
@@ -948,8 +957,11 @@ def _on_transform_tool_result(tool_name: str = "", args: Any = None, result: Any
     except Exception as exc:
         logger.debug("%s: refusal notice skipped: %s", PLUGIN_ID, exc)
     try:
-        if not isinstance(result, str) or not result or result.startswith(("[bot-chat-agent] This tool output",
-                                                                          "[bot-chat-agent] La salida")):
+        if not isinstance(result, str) or not result:
+            return None
+        with _lock:
+            already_wrapped = hash(result) in _wrapped_hashes
+        if already_wrapped:
             return None
         if not _cfg("untrusted").get("wrap_tool_results", True):
             return None
@@ -959,7 +971,12 @@ def _on_transform_tool_result(tool_name: str = "", args: Any = None, result: Any
         if not markers:
             return None
         logger.info("%s: wrapped untrusted output of %s (%s)", PLUGIN_ID, tool_name, ",".join(markers))
-        return untrusted.wrap_untrusted(result, markers, _lang(session_id))
+        wrapped = untrusted.wrap_untrusted(result, markers, _lang(session_id))
+        with _lock:
+            if len(_wrapped_hashes) >= _WRAPPED_MAX:
+                _wrapped_hashes.clear()
+            _wrapped_hashes.add(hash(wrapped))
+        return wrapped
     except Exception as exc:
         logger.debug("%s: transform_tool_result skipped: %s", PLUGIN_ID, exc)
         return None

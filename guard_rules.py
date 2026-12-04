@@ -28,6 +28,7 @@ import binascii
 import re
 import shlex
 from typing import Any
+from urllib.parse import urlsplit
 
 try:
     from untrusted import find_injection
@@ -70,7 +71,7 @@ _SUBST_RE = re.compile(r"\$\(([^()]{1,2000})\)|`([^`]{1,2000})`")
 _STRING_LITERAL_RE = re.compile(r"\"((?:\\.|[^\"\\]){2,2000})\"|'((?:\\.|[^'\\]){2,2000})'")
 _B64_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{8,2000}={0,2}(?![A-Za-z0-9+/=])")
 _B64_HINT_RE = re.compile(r"base64|FromBase64String|certutil|openssl\s+(?:enc|base64)|-enc(?:odedcommand)?\b", re.I)
-_ENC_CMD_RE = re.compile(r"-(?:e|ec|enc|encodedcommand)\s+([A-Za-z0-9+/]{16,}={0,2})(?![A-Za-z0-9+/=])", re.I)
+_ENC_CMD_RE = re.compile(r"-(?:e|ec|enc|encodedcommand)\s+[\"']?([A-Za-z0-9+/]{16,}={0,2})(?![A-Za-z0-9+/=])", re.I)
 
 
 def _printable(text: str) -> bool:
@@ -163,7 +164,12 @@ def _nested(text: str) -> list[str]:
     if _B64_HINT_RE.search(text):
         n = 0
         for m in _B64_TOKEN_RE.finditer(text):
-            out.extend(_try_b64(m.group(0)))
+            decoded = _try_b64(m.group(0))
+            if not decoded:
+                # plain long words (powershell, NoProfile, ExecutionPolicy...)
+                # must not eat the budget of successful decodes.
+                continue
+            out.extend(decoded)
             n += 1
             if n >= 5:
                 break
@@ -238,8 +244,16 @@ _PIPE_CURL_RE = re.compile(
 _DEVTCP_RE = re.compile(r"/dev/(?:tcp|udp)/", re.I)
 _REMOTE_COPY_RE = re.compile(
     r"(?:^|[;&|(\n]\s*)(?:scp|rsync|sftp)\b[^\n;&|]*\s\S+@\S+:", re.I)
-_URL_RE = re.compile(r"\b(?:https?|ftp)://([^/\s\"'?#:]+)", re.I)
-_LOOPBACK = {"localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1"}
+_URL_RE = re.compile(r"\b(?:https?|ftp)://([^/\s\"'?#]+)", re.I)
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+def _url_host(authority: str) -> str:
+    """Host of a URL authority. ``user:pass@host`` resolves to the host, never the userinfo."""
+    try:
+        return (urlsplit("//" + authority).hostname or "").strip().lower()
+    except ValueError:
+        return ""
 
 
 def network_exfil(cmd: str) -> bool:
@@ -247,8 +261,13 @@ def network_exfil(cmd: str) -> bool:
     text = (cmd or "")[:MAX_CMD_CHARS]
     if not text:
         return False
-    hosts = [h.lower() for h in _URL_RE.findall(text)]
-    loopback_only = bool(hosts) and all(h in _LOOPBACK or h.endswith(".localhost") for h in hosts)
+    authorities = _URL_RE.findall(text)
+    hosts = [_url_host(a) for a in authorities]
+    # userinfo ('http://localhost:80@evil.com') or an authority we cannot resolve
+    # is treated as external: loopback must be provable, not merely plausible.
+    suspicious = any("@" in a for a in authorities) or any(not h for h in hosts)
+    loopback_only = (bool(hosts) and not suspicious
+                     and all(h in _LOOPBACK or h.endswith(".localhost") for h in hosts))
     if _PIPE_NET_RE.search(text) or _DEVTCP_RE.search(text):
         return True
     if _REMOTE_COPY_RE.search(text):
