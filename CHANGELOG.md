@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 - 2026-12-04
+
+**The plugin is now `hermes-panteon` (display: Hermes Panteón), and its product is the Pantheon itself.** Hermes 0.23.6 already ships the agent bus — `bots/dm_delivery.py`, `bots/live_delivery.py`, `bots/relay.py`, `bots/roster_probe.py`, the `message_agent` tool, the native teammate-waits card and the loop brakes in `agent/bot_chain.py` + `gateway/bot_loop_guard.py`. 0.3.0 re-implemented much of that inside the plugin. v1.0 stops duplicating it and becomes the layer that **turns the bus on, governs it and makes it visible**: create agents, make them talk, delegate work, watch what happens.
+
+**The two doors this plugin opens.** A Bot Chat session only gets the roster and `message_agent` when (a) the session title is `Bot Chat` and (b) at least one profile carries `ui_meta['hermes-bots']` in its `profile.yaml`. Most installs have neither, so the Pantheon stays mute. v1.0 writes that marker for you (`/panteon enrol <profile>` and the Desktop card) and documents the rest.
+
+**Removed (now the core's job)** — ~7,000 lines and 13 modules deleted: `delivery_store` (1,705 lines of parallel delivery), `durable_destination`, `background_tasks`, `team_flow` (mailbox), `panteon_auto` (automatic specialist offers), `context_engine`/`context_sections`/`context_budget`, `cron_bridge`, `scheduled_tasks`, `bot_chat_memory` + `memory_command` (`/memoria`, `/botmemory`), `project_card`. Commands `/memoria` and `/botmemory` are gone; the core's own memory covers that ground.
+
+**Kept** — the guard (`guard_rules`, `untrusted`, presets, `scope: bot_chat | all`), the short acknowledgement-then-work style, `pending_asks`, the live status card (`status_panel`), the `/panteon` + `/pantheon` commands (now over `panteon.py` + the new `desktop_queue.py`) and a new `kanban_guard.py`: anti-direct-write on `kanban.db`, anti-spoof, refuse to close a card a teammate still owns (parent with an open child), and deterministic `idempotency_key` on `kanban_create` using `team_config` only.
+
+**Renames and migration.** `plugin.yaml` name `hermes-panteon`, label `Hermes Panteón`, version `1.0.0`, `requires_hermes: ">=0.23.6"`. `PLUGIN_ID`, dashboard id and the Desktop widget id follow. On first load the plugin **copies** (never moves, never deletes) `<HERMES_HOME>/bot-chat-agent/` to `<HERMES_HOME>/hermes-panteon/` and drops a `MIGRATED-FROM-bot-chat-agent.txt` marker, so a rollback to 0.3 still finds its data.
+
+**Catalog.** This release replaces the `bot-chat-agent.yaml` entry: `hermes-panteon.yaml`, same repository, new name. There is only one plugin — this is its v1.0, not a second product.
+
+**Tests:** 203 passed, 6 skipped (the latency gates and the modules they covered were deleted with their modules).
+
 ## 0.3.0 - 2026-11-10
 
 **Public name: Hermes Bots.** The display name (`label` in plugin.yaml, Desktop plugin name, README headings, catalog title) is now "Hermes Bots", with a new cover `docs/hermes-bots-030-nous.jpg`. The plugin id and folder remain `bot-chat-agent`, so existing installs, config keys and `hermes plugins update` keep working.

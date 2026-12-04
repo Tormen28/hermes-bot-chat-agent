@@ -1,4 +1,4 @@
-"""Tests for bot-chat-agent. Run: python -m pytest tests -q  (or python -m unittest)."""
+"""Tests for hermes-panteon. Run: python -m pytest tests -q  (or python -m unittest)."""
 import atexit
 import importlib.util
 import re
@@ -23,9 +23,9 @@ def _clean_pycache() -> None:
 
 _clean_pycache()
 atexit.register(_clean_pycache)
-spec = importlib.util.spec_from_file_location("bot_chat_agent", ROOT / "__init__.py")
+spec = importlib.util.spec_from_file_location("hermes_panteon", ROOT / "__init__.py")
 bca = importlib.util.module_from_spec(spec)
-sys.modules["bot_chat_agent"] = bca
+sys.modules["hermes_panteon"] = bca
 spec.loader.exec_module(bca)
 
 
@@ -308,7 +308,7 @@ assert.deepStrictEqual(classifyPhase('en', { inBotChat: true, busy: true, activi
 assert.deepStrictEqual(classifyPhase('en', { inBotChat: true, busy: true, blocked: true, detail: 'this deletes files or data.' }), { active: true, phase: 'waiting_ok', blocked: true, text: 'Waiting for your OK · this deletes files or data.' });
 assert.deepStrictEqual(classifyPhase('es', { inBotChat: true, busy: false, blocked: true, detail: '' }), { active: true, phase: 'waiting_ok', blocked: true, text: 'Esperando tu OK' });
 assert.deepStrictEqual(classifyPhase('en', { inBotChat: true, busy: false, error: 'Connection reset by peer\\nstack trace' }), { active: true, phase: 'error', blocked: false, text: 'Error: Connection reset by peer' });
-assert.strictEqual(shortError('[bot-chat-agent] Blocked: x\\nline2', 20), 'Blocked: x');
+assert.strictEqual(shortError('[hermes-panteon] Blocked: x\\nline2', 20), 'Blocked: x');
 assert.deepStrictEqual(classifyPhase('en', { inBotChat: true, busy: true, teamWait: 'researcher' }), { active: true, phase: 'waiting_team', blocked: false, text: 'Waiting on researcher' });
 assert.deepStrictEqual(classifyPhase('es', { inBotChat: true, busy: false, teamWait: 'investigator' }), { active: true, phase: 'waiting_team', blocked: false, text: 'Esperando a investigator' });
 assert.deepStrictEqual(classifyPhase('en', { inBotChat: true, busy: false, notice: 'Ship the patch' }), { active: true, phase: 'done', blocked: false, text: 'Done · Ship the patch' });
@@ -349,10 +349,11 @@ class TestPackaging(unittest.TestCase):
 
     def test_manifest(self):
         y = (ROOT / "plugin.yaml").read_text(encoding="utf-8")
-        self.assertRegex(y, r'requires_hermes:\s*">=0\.22\.5"')
-        for h in ("pre_llm_call", "pre_tool_call", "post_tool_call", "kanban_task_completed"):
+        self.assertRegex(y, r"name:\s*hermes-panteon\b")
+        self.assertRegex(y, r'requires_hermes:\s*">=0\.23\.6"')
+        for h in ("pre_llm_call", "pre_tool_call", "post_tool_call", "transform_tool_result"):
             self.assertIn(h, y)
-        self.assertRegex(y, r"version:\s*0\.3\.0\b")
+        self.assertRegex(y, r"version:\s*1\.0\.0\b")
 
 
 if __name__ == "__main__":

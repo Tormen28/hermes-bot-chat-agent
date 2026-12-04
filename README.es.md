@@ -1,105 +1,200 @@
-# Hermes Bots para Hermes
+# Hermes Panteón
 
-![Hermes Bots 0.3.0: memoria, tarjeta de estado y un panteón opcional de bots especialistas](docs/hermes-bots-030-nous.jpg)
+**Tu propio panteón de agentes, sobre el bus nativo de Hermes.**
 
-> Nombre visible **Hermes Bots** · el id y la carpeta del plugin siguen siendo `bot-chat-agent` (para que instalar y actualizar no se rompa).
+[English](README.md) · **Español**
 
-[English](README.md)
+Hermes 0.23.6 ya sabe hacer que sus perfiles se hablen: hay roster, hay una tool `message_agent`
+que manda un DM a otro perfil, hay relay entre conexiones de Bot Mode, hay una tarjeta nativa de
+"el compañero está trabajando" y hay frenos que impiden que dos bots se contesten en bucle para
+siempre.
 
-> Un Bot Chat de Hermes más tranquilo y simple, para quien solo quiere respuestas, con memoria, una tarjeta de estado y un equipo de especialistas que solo aparecen si tú dices que sí.
+Lo que **no** hace es encendértelo. Hacen falta dos cosas:
 
-**0.3.0** suma, sobre la 0.2.0 (estilo, guardia, barra de estado): guardia reforzada, recordatorio de pedidos pendientes, memoria local corta y larga (`/memoria`), entrega durable en segundo plano, tarjeta de estado con delegaciones entre bots, un **panteón casi automático pero opcional** de bots especialistas dentro del panel **Bots** de siempre, un puente a cron y un motor de contexto opcional (apagado por defecto).
+1. que la sesión se titule **`Bot Chat`**, y
+2. que al menos un perfil lleve **`ui_meta['hermes-bots']`** en su `profile.yaml`
+   (`bots/roster_probe.py` → `is_bot_mode_managed`).
 
-**Dos mitades, un paquete.** La mitad Python funciona al activar el plugin. La mitad **Desktop** (tarjeta de estado, ofertas del panteón y creación de perfiles) es **opcional dentro de la app**: abre **Capacidades → Plugins → Hermes Bots** y ponla en **On**. Sin eso sigues teniendo estilo, guardia y memoria, pero no la tarjeta ni las ofertas, y `/pantheon create` solo te imprime los comandos de terminal.
+En una instalación nueva no hay ninguna de las dos, así que el bus existe y nadie lo usa.
+**Hermes Panteón es la capa que abre esas dos puertas, gobierna lo que pasa después y te lo
+muestra.** No reimplementa transporte, entrega ni memoria: eso es del core.
 
-## Por qué existe
+## Qué te da
 
-Hermes es muy potente, y esa potencia se ve en pantalla: bloques de razonamiento, tarjetas de herramientas,
-diffs, logs, preguntas de seguimiento. Para un desarrollador eso está genial. Para mucha gente (estudiantes,
-emprendedores, familia, cualquiera que no sea técnico) puede ser abrumador.
-
-**Hermes Bots** les da un Bot Chat de Hermes más amable: preguntas, ves una barra discreta de
-*"Cargando…"* y recibes una respuesta corta y directa. Menos cosas en pantalla, menos preguntas, el mismo
-Hermes por debajo. Si quieres ver todo el detalle, abre una sesión normal: queda exactamente igual.
-
-## Capturas
-
-| Cargando | Respuesta | Corto y directo |
+| Verbo | Qué hace | Sobre qué |
 |---|---|---|
-| ![Barra de carga](docs/screenshots/01-loading.png) | ![Respuesta, razonamiento colapsado](docs/screenshots/02-answer.png) | ![Respuesta corta](docs/screenshots/03-short-answer.png) |
+| **Crear** | `/panteon create daedalus iris confirm` crea perfiles reales desde presets neutros (prompt de rol, descripción, clon de la config de tu perfil principal). Nunca sin `confirm`. | `profiles.create` |
+| **Comunicar** | `/panteon enrol hephaestus dike confirm` escribe `ui_meta['hermes-bots']` para que el core les dé el roster y `message_agent`. `/panteon status` dice si el bus está encendido. | `bots/roster_probe.py` |
+| **Delegar** | DM para pedir, tarjeta kanban para lo que hay que recordar y cerrar. La tarjeta muestra quién trabaja y quién espera a quién. | `message_agent`, kanban |
+| **Gobernar** | Guardia delante de cada tool call del alcance: secretos, borrados, git destructivo, push a ramas protegidas, envíos externos, modelos caros, escritura directa en `kanban.db`, cerrar una tarjeta que un compañero aún tiene abierta. | `guard_rules`, `untrusted` |
 
-## Qué hace
+## Instalar y encender
 
-| Capa | Qué cambia |
+```bash
+hermes plugins install Tormen28/hermes-panteon
+hermes plugins enable hermes-panteon
+```
+
+Desde una carpeta local (Hermes v0.23 no acepta una ruta suelta):
+
+```bash
+hermes plugins install file:///ruta/absoluta/al/checkout
+```
+
+Requiere Hermes **0.23.6 o superior**: ahí vive el bus de agentes.
+
+Luego:
+
+```
+/panteon status                       # ¿está encendido el bus? ¿quién está dentro?
+/panteon enrol hephaestus dike confirm
+```
+
+Abre un **Bot Chat** (la sesión titulada `Bot Chat`). Su prompt de sistema ya lleva el roster:
+
+```
+- @hephaestus — construye código, tests y builds
+- @dike — audita, valida y revisa
+```
+
+A partir de ahí, cualquier dios enrolado puede mandar un DM a otro con `message_agent`, y la
+respuesta vuelve como una notificación de segundo plano que el coordinador te transmite. Nada del
+bus lo inventa este plugin: es el del core. El plugin escribe la marca y le enseña al modelo
+cuándo usarlo.
+
+La mitad Desktop (tarjeta de estado, creación de perfiles) es **opcional dentro de la app**:
+**Capacidades → Plugins → Hermes Panteón** → **On**. Sin ella sigues teniendo estilo, guardia y
+los comandos de enrolamiento; lo único que no tienes es la tarjeta.
+
+## Comandos
+
+| Comando | Qué hace |
 |---|---|
-| Estilo (`pre_llm_call`) | Un contrato corto de "actúa, no narres": un acuse (`Voy a…`), hace el trabajo, resultado corto. Máximo una pregunta por turno. |
-| Guardia de seguridad (`pre_tool_call`) | **Bloquea** acciones riesgosas (secretos, borrados, git destructivo, push a ramas protegidas, mensajes salientes, modelos caros, saltarse el candado del kanban) y te pregunta primero. Cubre tanto el Bot Chat como sus subagentes hijos (`delegate_task`). Nunca aprueba nada por ti. |
-| Equipo | Sin `team.assignees`, el bot trabaja solo. Con nombres de perfiles reales, crea subtareas y no las cierra hasta que el tablero las muestra hechas. |
-| Desktop | Una barra de estado discreta (`Cargando… · <paso>`, `Esperando tu OK`, `Esperando a <perfil>`, `Listo · <resumen>`, `Error: <resumen corto>`) y el razonamiento colapsado por defecto mientras estás en un Bot Chat. |
-| `/memoria` (alias `/botmemory`) | Lista lo que el plugin recuerda, olvida o edita una entrada por id, y borra todo con confirmación. `/memoria` responde en español. |
-| Panteón (automático, opcional) | Si un pedido encaja claramente con una especialidad que no tienes, Hermes añade UNA línea («Puedo crear a Daedalus (código) para esto, ¿lo creo?»). Con un sí simple crea el perfil, lo añade a `team.assignees` y le pasa el pedido con `message_agent`. Sin ese sí no se crea nada. Aparece como una fila más del panel **Bots**; no hay panel aparte. |
-| Panel de estado | Una tarjeta expandable encima del compositor: bot activo y los demás, delegaciones en vivo (`Hermes → Daedalus: esperando respuesta` → `listo`, solo cuando llega el aviso real de que terminó), tiempo transcurrido, aviso de *sin avance*, pendientes, memorias recordadas, tokens y una pista de `/memoria`. Se apaga con `status_panel.enabled: false`. |
+| `/panteon` (o `/pantheon`) | lista presets, qué perfiles existen, quién está en el equipo |
+| `/panteon status` | si el bus está ENCENDIDO, quién está enrolado y quién está fuera |
+| `/panteon enrol <nombres> confirm` | enciende perfiles en Bot Mode |
+| `/panteon unenrol <nombres> confirm` | los apaga otra vez (conserva el resto del `profile.yaml`) |
+| `/panteon plan <ids\|all>` | ensayo: qué se crearía |
+| `/panteon create <ids\|all> confirm` | crea los perfiles |
+| `/panteon team <ids\|all> confirm` | escribe `team.assignees` |
+| `/panteon team off confirm` | vacía el equipo (modo solo) |
+| `/panteon show <id>` | imprime el prompt de rol de un preset |
 
-Solo las sesiones llamadas **"Bot Chat"** (el título que usa el Modo Bot de Hermes) y sus hijas de compactación reciben el estilo de respuesta.
-La guardia de seguridad también protege las sesiones hijas `delegate_task` / subagentes lanzadas desde un Bot Chat (heredan la protección del Bot Chat padre). Las sesiones normales y sus subagentes siguen igual. El trabajador kanban del perfil asignado queda fuera de esa guardia, así que puede entregar su tarjeta.
-Sin `team.assignees` el bot trabaja solo. Con nombres de perfiles, espera a que el tablero marque la tarjeta como hecha. `relaxed` mantiene el candado del kanban y apaga esa espera. La guía completa está en [README.md](README.md).
+Presets: `daedalus` (código), `iris` (diseño), `athena` (investigación), `calliope` (escritura),
+`dionysus` (juegos), `nike` (QA), `mnemosyne` (docs). Los nombres son deliberadamente neutros:
+aquí no hay nada de tus proyectos, rutas ni claves.
 
-**Fase 4 — una versión, dos modos.** Una instalación nueva es individual por defecto; un equipo existente que ya lista compañeros (en `team.assignees` o en la clave antigua `team.gods`, que sigue funcionando) no se desactiva con el nuevo default. Si las dos claves existen y difieren, el plugin bloquea con una explicación en vez de adivinar. En modo individual, crear una tarjeta para un perfil no configurado se bloquea (no se inventan compañeros).
+## La guardia
 
-## Instalar
+Presets configurables (`strict`, `default`, `relaxed`) más booleanos por regla. **Bloquea o añade
+una clave de idempotencia; nunca aprueba nada.** `scope: bot_chat` (por defecto) cubre el Bot Chat
+y sus subagentes hijos; `scope: all` cubre todas las sesiones.
 
-Requiere Hermes `>= 0.22.5` (verificado: esa versión ya tiene los hooks que usa el plugin — `post_llm_call`, `agent_loop_stopped`, `kanban_task_blocked`).
+| Regla | Bloquea (ejemplos) |
+|---|---|
+| secrets | leer `.env`, `auth.json`, claves SSH, `*.pem`; `printenv` |
+| deletes | `rm`, `Remove-Item`, `del`, `rd /s`, `DROP TABLE`, `DELETE FROM`, `shutil.rmtree` — también vía `/bin/rm`, `\rm`, `env rm`, `bash -c "…"`, `powershell -Command`, `eval`, `$(…)`, base64 en línea y `-EncodedCommand` |
+| destructive_git | `push --force`, `reset --hard`, `clean -f`, `branch -D`, `rebase` |
+| protected_push | `git push … main`, merges a ramas protegidas, `gh pr merge` |
+| external_sends | `send_message`, `react_to_message`, tools MCP salientes; un archivo local saliendo por la red (`curl -d @file`, `scp file user@host:`). Loopback permitido |
+| expensive_models | `delegate_task` con un modelo que encaje con los patrones |
+| one_question_per_turn | un segundo `clarify` en el mismo turno |
+| kanban_lock | escribir `kanban.db`, mutar `hermes kanban` desde la shell, hacerse pasar por el usuario, crear una tarjeta ya terminada. Si falta `idempotency_key` en `kanban_create` se rellena, no se bloquea |
+| obfuscated_exec | datos decodificados o descomprimidos hacia un shell/intérprete (`… \| base64 -d \| bash`) |
+| memory_injection | texto con forma de instrucción escrito en `MEMORY.md`, `USER.md`, `SOUL.md`, `AGENTS.md`, tools de memoria |
+| wait_for_god | `kanban_complete` (y review/archive) de una tarjeta asignada a `team.assignees`, o de un ancestro con esa tarjeta abierta, hasta que esté `done` |
 
-```bash
-hermes plugins install Tormen28/hermes-bot-chat-agent
-hermes plugins enable bot-chat-agent
+La guardia es una red de seguridad basada en patrones, no una jaula: analiza cada comando tal
+como se escribe, normalizado y cada payload anidado que puede recuperar. Los payloads
+construidos en tiempo de ejecución y el «descarga y ejecuta» **no** están cubiertos. Mantén
+activos los ajustes de aprobación de Hermes.
+
+**Contenido no confiable.** La salida de herramientas que contiene texto con forma de instrucción
+se envuelve como dato no confiable etiquetado por el hook `transform_tool_result`. Se apaga con
+`untrusted.wrap_tool_results: false`.
+
+Lee `state.db` y `kanban.db` **solo en modo lectura**, nunca los escribe, nunca lee `.env`,
+`auth.json` ni credenciales. Sin llamadas de red, sin telemetría.
+
+## Lo que ya no hace (v1.0)
+
+Se retiró porque el core lo cubre o porque duplicaba el bus: el almacén de entrega paralelo
+(1.705 líneas), `durable_destination`, las tareas en segundo plano, el buzón `team_flow`, la
+oferta automática de especialistas (`panteon_auto`), el motor de contexto, el puente de cron, el
+espejo de tareas programadas, la memoria propia (`/memoria`, `/botmemory`) y la tarjeta de
+proyecto.
+
+**Si vienes de la 0.3:** tus datos se **copian** (nunca se mueven ni se borran) de
+`<HERMES_HOME>/bot-chat-agent/` a `<HERMES_HOME>/hermes-panteon/` al cargar por primera vez, con
+un marcador `MIGRATED-FROM-bot-chat-agent.txt`. Volver a la 0.3 sigue encontrando su carpeta.
+
+## Configuración
+
+En `config.yaml` (todo opcional; valores por defecto):
+
+```yaml
+plugins:
+  entries:
+    hermes-panteon:
+      settings:
+        bot_chat_title: "Bot Chat"
+        language: auto          # auto = sigue el idioma en que escribes | en | es | fr | pt | de
+        style: true
+        scope: bot_chat         # bot_chat | all  (dónde corre la guardia)
+        preset: default         # strict | default | relaxed
+        guard:
+          secrets: true
+          deletes: true
+          destructive_git: true
+          protected_push: true
+          external_sends: true
+          expensive_models: true
+          one_question_per_turn: true
+        protected_branches: [main, master]
+        expensive_model_patterns: ['\bpro\b', 'opus', '\bultra\b', '-max\b']
+        external_send_tools: [send_message, react_to_message]
+        team:
+          assignees: []         # nombres de perfil de Hermes. Vacío = modo solo.
+        kanban_db: ""           # vacío = <HERMES_HOME>/kanban.db
+        status_panel:
+          enabled: true
 ```
 
-`hermes plugins install bot-chat-agent` instala la versión **fijada en el catálogo**, que puede ser una anterior hasta que se re-fije (mira la línea `Version:` en `hermes plugins info bot-chat-agent`). Desde una carpeta local, Hermes v0.23 no acepta una ruta suelta (la lee como `owner/repo`): usa `hermes plugins install file:///ruta/absoluta/al/checkout`. Para reinstalar encima: `--force`.
+**Idioma.** El plugin responde en el idioma en que escribes (es / en / fr / pt / de, detectado sin
+red y recordado por sesión). `language: es` fuerza uno.
 
-Desktop / Webapp: **Capacidades → Plugins → Hermes Bots** → ponlo en **On** (así se activa la mitad Desktop: tarjeta + panteón). Reinicia la app si no aparece.
-Luego abre **Bots**, elige un bot y chatea. Para probar: `Decisión: usamos PostgreSQL 16 para Aurora` o `Recuerda que prefiero respuestas cortas`, abre una sesión nueva más tarde y pregunta por eso; `/memoria` lista lo guardado (en el menú de comandos elige el comando y pulsa Enter otra vez). Pide algo especializado y Hermes ofrecerá crear el bot adecuado: responde `sí`.
-
-## Idioma
-El plugin responde en **tu** idioma: español, inglés, francés, portugués o alemán, detectado de tu último mensaje (sin red ni modelo) y recordado en la sesión, así que un "ok" o "sí" suelto no lo cambia. Si no sabe, usa inglés. `language: es` (o `en`, `fr`, `pt`, `de`) fuerza uno.
-
-- Lo escribe el plugin, en tu idioma: la tarjeta de estado (etiquetas, "esperando respuesta", "sin avance", el motivo de una delegación detenida), `/memoria`, `/botmemory`, `/pantheon`.
-- Lo escribe tu modelo, al que se le dice el idioma: la línea de oferta del panteón, "X ya está listo", la explicación cuando se detiene una delegación. Un modelo real lo cumple casi siempre; es una instrucción, no una garantía.
-- No traducido: los prompts de rol del `SOUL.md` de los especialistas (inglés / español) y los mensajes de bloqueo de la guardia (inglés / español).
-
-## Cuando Hermes detiene una delegación
-El guardia de bucles de bots de Hermes (`gateway.bot_loop_guard.max_hops`, 4 mensajes por intercambio) rechaza más llamadas `message_agent` en un chat, y también una petición ya enviada o un bot que no necesita respuesta. La tarjeta muestra **detenida** (no *error*) con el motivo y qué hacer, por ejemplo *"este chat llegó al límite de 4 mensajes entre bots… Pídeme que responda directamente o envía un mensaje nuevo para continuar."*, y el resultado de la herramienta lleva una nota para que el coordinador te lo diga en tu idioma sin reintentar. El límite es de Hermes (sube `max_hops` si quieres intercambios más largos).
-
-## Desactivar / desinstalar
+**Desactivar / desinstalar.**
 
 ```bash
-hermes plugins disable bot-chat-agent
-hermes plugins remove bot-chat-agent
+hermes plugins disable hermes-panteon
+hermes plugins remove hermes-panteon
 ```
-O apágalo en **Capacidades → Plugins**. Al desactivarlo se restaura tu ajuste anterior de "colapsar razonamiento".
 
-`plugins remove` quita solo la parte de Python. Quedan dos cosas: tus datos en `<HERMES_HOME>/bot-chat-agent/`
-(memorias y registro de entregas; borra la carpeta para olvidar todo) y la parte de Desktop en
-`<HERMES_HOME>/desktop-plugins/bot-chat-agent/` (quítala en **Capacidades → Plugins** o borra esa carpeta).
-Si queda la parte de Desktop no molesta: no muestra tarjeta y consulta la API ausente una vez por minuto.
+`plugins remove` se lleva la mitad Python; tus datos en `<HERMES_HOME>/hermes-panteon/` y la mitad
+Desktop en `<HERMES_HOME>/desktop-plugins/hermes-panteon/` se quedan hasta que los borres.
 
-## Configuración y privacidad
+## Límites honestos
 
-La configuración (`language: auto` por defecto: responde en el idioma en que escribes; `es`, `en`, `fr`, `pt`, `de` fuerzan uno), las reglas de la guardia y las divulgaciones
-están detalladas arriba en inglés. En resumen: lee `state.db` **solo en modo lectura** para encontrar los Bot Chat,
-nunca lee `.env`, `auth.json` ni credenciales, no hace llamadas de red y no envía telemetría.
+- Un DM arranca **un turno completo** en el otro perfil: cuesta tokens y tiempo. Los frenos del
+  core (`gateway.bot_loop_guard`, `agent/bot_chain.py`) acotan los bucles, no el coste de una
+  delegación legítima.
+- El roster solo aparece en una sesión titulada `Bot Chat`: es una regla del core, no del plugin.
+- Un perfil recién creado es visible para el modelo desde el turno **siguiente**.
+- La tarjeta de estado del Desktop es opcional y solo ve las delegaciones que puede observar; la
+  tarjeta nativa de compañeros es la fuente de verdad del trabajo kanban.
+- El SDK público de Desktop puede colapsar el razonamiento pero aún no puede ocultar las
+  tarjetas de herramientas por sesión.
 
-**Memoria.** Va encendida por defecto y es solo local: un resumen extractivo de turnos anteriores y un almacén de decisiones, estado del proyecto y lecciones en `<HERMES_HOME>/bot-chat-agent/memory.db`. No usa un segundo cerebro ni ningún vault externo. En Hermes v0.23 el hook solo puede *añadir* ese bloque acotado; no puede sustituir el historial completo que el core sigue enviando. Se apaga con `memory.enabled: false`. En un Bot Chat, `/memoria` lista, edita y borra esas notas (confirma con `/memoria borrar confirmar`). El panel de estado es una tarjeta visible encima del compositor (bot activo, delegaciones en vivo, tiempo transcurrido y aviso de *sin avance*). `status_panel.enabled: false` lo oculta. Demo sin Hermes Desktop: `demo/hackathon_demo.py`. Detalles y cifras en [README.md](README.md) y `docs/memory-bench.md`.
+## Desarrollo
 
+```bash
+python -m pytest tests -q
+hermes plugins validate . --install-deps
+```
 
-**Panteón.** Con la mitad Desktop encendida, cuando un pedido encaja claramente con una especialidad sin bot, Hermes responde normal y añade una línea corta (p. ej. *«Puedo crear a Daedalus (código e ingeniería) para esto, ¿lo creo?»*). Si dices **sí**, se crea el perfil, entra al equipo y Hermes le pasa el pedido; si dices **no**, no vuelve a ofrecerlo en tres días. Una sola vez, en una instalación nueva, puede sugerir un equipo inicial pequeño (Daedalus, Iris, Athena) y no crea nada hasta que digas que sí. `/pantheon` sigue como respaldo avanzado (`/pantheon plan …`, `/pantheon create … confirm`, `/pantheon team … confirm`). Se apaga con `panteon.auto: false`. La línea de oferta es una instrucción al modelo: **un modelo real la sigue casi siempre, no siempre**. Un bot recién creado aparece en las herramientas desde el turno siguiente, así que la primera vez Hermes puede decirte «ya está listo, te lo paso con tu próximo mensaje».
-
-**Límites honestos.** **No se ha medido la velocidad en sesiones largas**: el bloque de memoria está acotado y probado, pero el historial del core sigue creciendo y el motor de contexto opcional (`context.engine: bot-chat`) viene apagado; que las pruebas pasen no significa que una sesión larga ya no sea lenta. La extracción de memoria es por frases clave (`Decisión:`, `Decidimos…`, `Lección:`), sin modelo. Las capturas 05–12 usan un **modelo simulado**: muestran el cableado del plugin, no la calidad de un LLM real. Las capturas 01–03 son de Hermes Desktop real.
-
-**Memoria entre sesiones.** Verificado en vivo: una decisión guardada en una sesión de Bot Chat vuelve en una sesión nueva distinta (capturas 07 y 08).
-
-**Limitación conocida:** el SDK público de Desktop puede colapsar el razonamiento pero aún no puede ocultar las
-tarjetas de herramientas por sesión, así que esas tarjetas siguen visibles en Bot Chat.
+Suite actual: **218 passed, 6 skipped** (los tests solo-POSIX se saltan en Windows con un
+motivo).
 
 ## Licencia
+
 MIT. Ver [LICENSE](LICENSE).

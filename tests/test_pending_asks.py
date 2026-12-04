@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_bot_chat_agent import Base, bca  # noqa: E402
+from test_hermes_panteon import Base, bca  # noqa: E402
 
 pa = bca._pending_asks
 

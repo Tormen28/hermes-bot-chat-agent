@@ -19,7 +19,9 @@ CLI lines instead.
 from __future__ import annotations
 
 import inspect
+import os
 import re
+import shutil
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
@@ -202,7 +204,7 @@ def cli_lines(ids: Iterable[str], prefix: str = "") -> list[str]:
 
 def config_snippet(names: Iterable[str]) -> str:
     items = ", ".join(names)
-    return ("plugins:\n  entries:\n    bot-chat-agent:\n      settings:\n"
+    return ("plugins:\n  entries:\n    hermes-panteon:\n      settings:\n"
             f"        team:\n          assignees: [{items}]")
 
 
@@ -292,6 +294,9 @@ _T = {
         "cols": "preset · domain · profile · team",
         "yes": "in team", "no": "not in team", "ex": "profile exists", "nx": "no profile yet",
         "help": ("Commands:\n  /panteon                      this list\n"
+                 "  /panteon status               is the Pantheon bus on, and who is on it\n"
+                 "  /panteon enrol <names> confirm      turn profiles ON in Bot Mode (writes ui_meta['hermes-bots'])\n"
+                 "  /panteon unenrol <names> confirm    turn them OFF again\n"
                  "  /panteon show <id>            role prompt of a preset\n"
                  "  /panteon plan <ids|all>       dry run: what would be created\n"
                  "  /panteon create <ids|all> confirm   create the profiles (never automatic)\n"
@@ -322,6 +327,9 @@ _T = {
         "cols": "preset · dominio · perfil · equipo",
         "yes": "en el equipo", "no": "fuera del equipo", "ex": "el perfil existe", "nx": "sin perfil aún",
         "help": ("Comandos:\n  /panteon                      esta lista\n"
+                 "  /panteon status               si el bus del Panteón está encendido y quién está dentro\n"
+                 "  /panteon enrol <nombres> confirm   enciende perfiles en Bot Mode (escribe ui_meta['hermes-bots'])\n"
+                 "  /panteon unenrol <nombres> confirm los apaga otra vez\n"
                  "  /panteon show <id>            prompt de rol de un preset\n"
                  "  /panteon plan <ids|all>       ensayo: qué se crearía\n"
                  "  /panteon create <ids|all> confirm   crea los perfiles (nunca automático)\n"
@@ -437,6 +445,115 @@ def _confirmed(tokens: list[str]) -> tuple[list[str], bool]:
     return rest, len(rest) != len(tokens)
 
 
+# -- enrolling profiles in the core's Bot Mode bus ------------------------------------------
+#
+# Hermes only hands a profile the roster and the `message_agent` tool when its profile.yaml
+# carries `ui_meta['hermes-bots']` (bots/roster_probe.py: is_bot_mode_managed). Almost nobody
+# has that marker, which is why a fresh install has a mute Pantheon. `enrol` writes it and
+# `unenrol` takes it away; both touch only that key, back the file up once, and never raise.
+
+_BOT_SHAPES = {
+    "daedalus": ("hexagon", "#f59e0b"), "iris": ("cloud", "#a78bfa"),
+    "athena": ("circle", "#60a5fa"), "calliope": ("pill", "#f472b6"),
+    "dionysus": ("triangle", "#34d399"), "nike": ("squircle", "#fbbf24"),
+    "mnemosyne": ("blob", "#38bdf8"),
+}
+
+
+def _hermes_home(home: Optional[Path] = None) -> Path:
+    if home is not None:
+        return Path(home)
+    try:
+        from hermes_constants import get_hermes_home
+        return Path(get_hermes_home())
+    except Exception:
+        return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+
+
+def _yaml():
+    try:
+        import hermes_yaml as y
+        return y
+    except Exception:
+        import yaml as y  # noqa: F811
+        return y
+
+
+def _profile_file(name: str, home: Optional[Path] = None) -> Path:
+    return _hermes_home(home) / "profiles" / str(name) / "profile.yaml"
+
+
+def core_enrol(name: str, *, home: Optional[Path] = None) -> str:
+    """Turn a profile ON in Bot Mode. 'enrolled' | 'already' | 'missing' | 'error: …'."""
+    p = _profile_file(name, home)
+    if not p.is_file():
+        return "missing"
+    try:
+        y = _yaml()
+        data = y.safe_load(p.read_text(encoding="utf-8")) or {}
+        if not isinstance(data, dict):
+            return "error: profile.yaml is not a mapping"
+        meta = data.get("ui_meta")
+        if not isinstance(meta, dict):
+            meta = {}
+        if isinstance(meta.get("hermes-bots"), dict):
+            return "already"
+        shutil.copy2(p, p.with_name(p.name + ".bak-enrol"))
+        shape, color = _BOT_SHAPES.get(str(name).lower(), ("circle", "#8b5cf6"))
+        meta["hermes-bots"] = {"title": str(name).capitalize(), "shape": shape, "color": color}
+        data["ui_meta"] = meta
+        p.write_text(y.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        return "enrolled"
+    except Exception as exc:
+        return f"error: {exc}"
+
+
+def core_unenrol(name: str, *, home: Optional[Path] = None) -> str:
+    """Turn a profile OFF in Bot Mode, keeping every other key. 'removed' | 'absent' | 'error: …'."""
+    p = _profile_file(name, home)
+    if not p.is_file():
+        return "absent"
+    try:
+        y = _yaml()
+        data = y.safe_load(p.read_text(encoding="utf-8")) or {}
+        meta = data.get("ui_meta") if isinstance(data, dict) else None
+        if not isinstance(meta, dict) or "hermes-bots" not in meta:
+            return "absent"
+        shutil.copy2(p, p.with_name(p.name + ".bak-unenrol"))
+        meta.pop("hermes-bots", None)
+        if meta:
+            data["ui_meta"] = meta
+        else:
+            data.pop("ui_meta", None)
+        p.write_text(y.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        return "removed"
+    except Exception as exc:
+        return f"error: {exc}"
+
+
+def core_bus(*, home: Optional[Path] = None) -> dict[str, Any]:
+    """Who is on the bus. Reads profile.yaml files only; never writes."""
+    root = _hermes_home(home) / "profiles"
+    enrolled: list[str] = []
+    off: list[str] = []
+    if root.is_dir():
+        y = _yaml()
+        for d in sorted(root.iterdir()):
+            if not d.is_dir() or d.name.endswith(".deleted"):
+                continue
+            f = d / "profile.yaml"
+            if not f.is_file():
+                continue
+            try:
+                data = y.safe_load(f.read_text(encoding="utf-8")) or {}
+            except Exception:
+                continue
+            meta = data.get("ui_meta") if isinstance(data, dict) else None
+            (enrolled if isinstance(meta, dict) and isinstance(meta.get("hermes-bots"), dict)
+             else off).append(d.name)
+    return {"enrolled": enrolled, "off": off, "bus_on": bool(enrolled)}
+
+
 def handle(raw_args: str, *, lang: str = "en", prefix: str = "",
            current_team: Optional[list[str]] = None,
            exists: Callable[[str], bool] = core_exists,
@@ -520,6 +637,39 @@ def handle(raw_args: str, *, lang: str = "en", prefix: str = "",
             if set_team is None or not set_team(names):
                 return "\n".join([t["team_nocfg"], config_snippet(names)])
             return t["team_ok"].format(n=", ".join(names)) if names else t["team_off"]
+        if sub in ("enrol", "enroll", "enrolar", "inscribir", "unenrol", "desenrolar",
+                   "quitar", "status", "estado", "bus"):
+            es = lg == "es"
+            if sub in ("status", "estado", "bus"):
+                b = core_bus()
+                out = [("Bus del Panteón: ENCENDIDO" if es else "Pantheon bus: ON") if b["bus_on"]
+                       else ("Bus del Panteón: APAGADO" if es else "Pantheon bus: OFF"),
+                       ("Enrolados: " if es else "Enrolled: ") + (", ".join(b["enrolled"]) or "-"),
+                       ("Fuera: " if es else "Off: ") + (", ".join(b["off"]) or "-")]
+                return "\n".join(out)
+            rest, ok = _confirmed(toks[1:])
+            names = [n for n in rest if n]
+            if not names:
+                return ("Uso: /panteon enrol <perfil> [confirm]" if es
+                        else "Usage: /panteon enrol <profile> [confirm]")
+            if not ok:
+                return (("Se escribiría ui_meta['hermes-bots'] en: " if es
+                         else "Would write ui_meta['hermes-bots'] to: ") + ", ".join(names)
+                        + ("\nAñade confirm para aplicarlo." if es else "\nAdd confirm to apply."))
+            fn = core_unenrol if sub in ("unenrol", "desenrolar", "quitar") else core_enrol
+            groups: dict[str, list[str]] = {}
+            for n in names:
+                groups.setdefault(fn(n), []).append(n)
+            out = []
+            for key in ("enrolled", "removed", "already", "absent", "missing"):
+                if groups.get(key):
+                    out.append(f"{key}: {', '.join(groups[key])}")
+            for key in groups:
+                if key.startswith("error"):
+                    out.append(f"{key}: {', '.join(groups[key])}")
+            out.append("Reinicia Hermes para que el bus lo lea." if es
+                       else "Restart Hermes so the bus picks it up.")
+            return "\n".join(out)
         return t["help"]
     except Exception as exc:
         return {"es": f"/panteon falló ({exc}). No se cambió nada.",

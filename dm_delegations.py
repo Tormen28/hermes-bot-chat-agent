@@ -48,7 +48,7 @@ _EXIT0 = re.compile(r"exit[_ ]code\s*[=:]?\s*0\b", re.I)
 
 def path_for(home: Path | None = None) -> Path:
     import status_panel
-    return status_panel._home(home) / "bot-chat-agent" / FILENAME
+    return status_panel._home(home) / "hermes-panteon" / FILENAME
 
 
 def _load(path: Path | None = None) -> list[dict[str, Any]]:

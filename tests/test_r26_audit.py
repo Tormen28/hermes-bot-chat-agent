@@ -40,7 +40,9 @@ class TestR26(unittest.TestCase):
         self.assertEqual(res["writes_outside_temp"], [])
         self.assertEqual(res["read_write_violations"], [])
         self.assertIn("hooks", res["exercised"])
-        self.assertGreater(res["events_seen"], 20, "the audit must observe real activity")
+        # Fewer writes now that delivery and memory are the core's: the audit only has
+        # to prove it observed real plugin activity, not a fixed volume.
+        self.assertGreater(res["events_seen"], 8, "the audit must observe real activity")
         modes = {(c["db"], c["mode"]) for c in res["sqlite_connections"]}
         self.assertIn(("state.db", "ro"), modes)
         self.assertNotIn(("state.db", "rw"), modes)

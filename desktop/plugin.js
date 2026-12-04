@@ -1,4 +1,4 @@
-// Bot Chat Agent - Desktop layer. Uses only the public plugin SDK (no direct page access, no injected styles).
+// Hermes Panteón - Desktop layer. Uses only the public plugin SDK (no direct page access, no injected styles).
 // Scope: only the canonical "Bot Chat" session(s) reported by profiles.list.
 // Fase 3: the bar also tracks kanban lifecycle events (claimed/spawned/
 // completed/blocked) and shows "N results ready" with no turn active.
@@ -35,7 +35,6 @@ const I18N = {
     waitingReply: 'waiting for reply',
     workingState: 'working',
     doneState: 'done',
-    hint: 'Type /memoria to review memory',
     showMore: 'Show status',
     hideMore: 'Hide status'
   },
@@ -62,7 +61,6 @@ const I18N = {
     waitingReply: 'esperando respuesta',
     workingState: 'trabajando',
     doneState: 'listo',
-    hint: 'Escribe /memoria para ver la memoria',
     showMore: 'Ver estado',
     hideMore: 'Ocultar estado'
   },
@@ -89,7 +87,6 @@ const I18N = {
     waitingReply: 'en attente de réponse',
     workingState: 'en cours',
     doneState: 'terminé',
-    hint: 'Écris /botmemory pour voir la mémoire',
     showMore: 'Voir l’état',
     hideMore: 'Masquer l’état'
   },
@@ -116,7 +113,6 @@ const I18N = {
     waitingReply: 'aguardando resposta',
     workingState: 'trabalhando',
     doneState: 'pronto',
-    hint: 'Digite /botmemory para ver a memória',
     showMore: 'Ver estado',
     hideMore: 'Ocultar estado'
   },
@@ -143,7 +139,6 @@ const I18N = {
     waitingReply: 'wartet auf Antwort',
     workingState: 'arbeitet',
     doneState: 'fertig',
-    hint: 'Tippe /botmemory, um das Gedächtnis zu sehen',
     showMore: 'Status anzeigen',
     hideMore: 'Status ausblenden'
   }
@@ -206,7 +201,7 @@ export function labelFor(lang, toolName) {
 }
 
 export function shortError(raw, maxLen = 68) {
-  const first = String(raw || '').replace(/\[bot-chat-agent\]\s*/i, '').split(/\r?\n/)[0].trim()
+  const first = String(raw || '').replace(/\[hermes-panteon\]\s*/i, '').split(/\r?\n/)[0].trim()
   if (!first) return ''
   return first.length > maxLen ? `${first.slice(0, maxLen - 1).trimEnd()}…` : first
 }
@@ -515,7 +510,7 @@ export function buildCardModel(raw, lang) {
     pending,
     recalled,
     tokens: s.context_tokens,
-    hint: s.hint || t.hint,
+    hint: '',
     hasStalled,
     summary: bits.join(' · ')
   }
@@ -633,23 +628,6 @@ function StatusBar() {
   }
   const foot = []
   if (model.tokens > 0) foot.push(jsx('span', { key: 'tok', style: MUTED, children: `${model.tokens} tok` }))
-  if (model.hint) {
-    const composer = host && host.composer && typeof host.composer.insertText === 'function'
-    foot.push(jsx(composer ? 'button' : 'span', {
-      key: 'hint',
-      type: composer ? 'button' : undefined,
-      style: Object.assign({}, MUTED, composer ? { cursor: 'pointer', background: 'none', border: 'none', padding: 0, color: 'var(--ui-accent, #38bdf8)' } : {}),
-      onClick: composer ? (ev) => {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        const sid = (host.state && host.state.focusedStoredSessionId && host.state.focusedStoredSessionId.get && host.state.focusedStoredSessionId.get()) || null
-        try {
-          const ret = host.composer.insertText(sid, '/memoria', { mode: 'prefix' })
-          if (ret && typeof ret.catch === 'function') ret.catch(() => {})
-        } catch (_) {}
-      } : undefined,
-      children: model.hint
-    }))
-  }
   if (foot.length) kids.push(jsxs('div', { style: Object.assign({}, ROW, { marginTop: 2 }), children: foot }))
   return jsxs('div', { style: CARD_STYLE, children: kids })
 }
@@ -738,7 +716,7 @@ function setup(ctx) {
     render()
   }
 
-  ctx.register({ id: 'bot-chat-agent-status', area: COMPOSER_AREAS.top, order: 5,
+  ctx.register({ id: 'hermes-panteon-status', area: COMPOSER_AREAS.top, order: 5,
     render: () => jsx(StatusBar, {}) })
 
   let stopPoll = () => {}
@@ -870,7 +848,7 @@ function setup(ctx) {
       const errRaw = payload && (payload.error || (payload.status === 'error' ? payload.message : ''))
       const msg = String((payload && (payload.message || payload.error || payload.result_text || payload.summary || resStr)) || '')
       const team = applyTeamEvent({ teamWait, notice, queued, working, ready, cardBlocked }, name, payload || {})
-      if (team && !(msg.includes('[bot-chat-agent]') || name.includes('approval') || name.includes('permission') || tool === 'clarify')) {
+      if (team && !(msg.includes('[hermes-panteon]') || name.includes('approval') || name.includes('permission') || tool === 'clarify')) {
         teamWait = team.teamWait || ''
         notice = team.notice || ''
         queued = team.queued || ''
@@ -884,10 +862,10 @@ function setup(ctx) {
         render()
         return
       }
-      if (msg.includes('[bot-chat-agent]') || name.includes('approval') || name.includes('permission') || tool === 'clarify') {
+      if (msg.includes('[hermes-panteon]') || name.includes('approval') || name.includes('permission') || tool === 'clarify') {
         blocked = true
         error = ''
-        detail = msg.includes('[bot-chat-agent]') ? msg.replace(/^.*?(?:Blocked:|Bloqueado:)\s*/i, '').replace(/\s*(?:Ask the user|Pide aprobación).*$/i, '') : ''
+        detail = msg.includes('[hermes-panteon]') ? msg.replace(/^.*?(?:Blocked:|Bloqueado:)\s*/i, '').replace(/\s*(?:Ask the user|Pide aprobación).*$/i, '') : ''
         render()
         return
       }
@@ -920,8 +898,8 @@ function setup(ctx) {
 }
 
 export default {
-  id: 'bot-chat-agent',
-  name: 'Hermes Bots',
+  id: 'hermes-panteon',
+  name: 'Hermes Panteón',
   description: 'Bot Chat only: Working, Queued, Waiting for your OK, Waiting on a teammate, Ready (results waiting), Blocked card, Done, or Error. Reasoning collapsed by default.',
   defaultEnabled: true,
   register(ctx) { setup(ctx) }

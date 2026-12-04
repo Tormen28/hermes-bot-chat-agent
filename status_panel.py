@@ -42,7 +42,7 @@ def _ulang(lang: str) -> str:
 
 def _task_bit(task: dict[str, Any], lang: str) -> str:
     title = " ".join(str(task.get("title") or task.get("task_id") or "task").split())[:32]
-    status = _bgt.label_for(str(task.get("status") or ""), lang)
+    status = label_for(str(task.get("status") or ""), lang)
     return f"{status}: {title}" if title else status
 
 
@@ -208,7 +208,7 @@ def _home(home: Path | None = None) -> Path:
 
 
 def status_path(home: Path | None = None) -> Path:
-    return _home(home) / "bot-chat-agent" / STATUS_FILENAME
+    return _home(home) / "hermes-panteon" / STATUS_FILENAME
 
 
 def elapsed_seconds(started_at: Any, now: float | None = None) -> int:
@@ -407,7 +407,7 @@ def snapshot(*, lang: str = "en", enabled: bool = True, origin: str = "",
             "recalled": rec_rows,
             "context_tokens": int(context_tokens or 0),
             "stalled_after_seconds": threshold,
-            "hint": hint or ("/memoria" if lang == "es" else "/botmemory"),
+            "hint": hint or "",
         }
     except Exception:
         return {"enabled": False, "bots": [], "delegations": [], "tasks": [],

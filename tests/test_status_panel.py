@@ -9,9 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_bot_chat_agent import Base, bca  # noqa: E402
-
-import context_budget  # noqa: E402
+from test_hermes_panteon import Base, bca  # noqa: E402
 
 
 class TestStatusPanelRender(unittest.TestCase):
@@ -66,41 +64,6 @@ class TestStatusPanelHook(Base):
         self.home = Path(tempfile.mkdtemp(prefix="bca-panel-"))
         os.environ["HERMES_HOME"] = str(self.home)
 
-    def test_pre_llm_header_when_memories_are_recalled(self):
-        import bot_chat_memory as mem
-        store = mem.MemoryStore(self.home / "bot-chat-agent" / "memory.db")
-        store.upsert("decision", "Use token auth for the video editor service.",
-                     keywords=("token", "video", "editor"))
-        history = [{"role": "user", "content": "what auth does the video editor use?"}]
-        out = self.ctx.hooks["pre_llm_call"](
-            session_id="bot", turn_id="t1", conversation_history=history) or {}
-        ctx = out.get("context") or ""
-        self.assertIn("[Status]", ctx)
-        self.assertIn("token auth", ctx.lower())
-        self.assertIn("tok", ctx.lower())
-
-    def test_panel_off_leaves_no_status_header(self):
-        self.ctx.cfg["status_panel"] = {"enabled": False}
-        import bot_chat_memory as mem
-        store = mem.MemoryStore(self.home / "bot-chat-agent" / "memory.db")
-        store.upsert("decision", "Use token auth for the video editor service.",
-                     keywords=("token", "video", "editor"))
-        history = [{"role": "user", "content": "what auth does the video editor use?"}]
-        out = self.ctx.hooks["pre_llm_call"](
-            session_id="bot", turn_id="t1", conversation_history=history) or {}
-        ctx = out.get("context") or ""
-        self.assertNotIn("[Status]", ctx)
-        self.assertIn("token auth", ctx.lower())  # long-term memory still injected
-
-    def test_idle_turn_does_not_inflate_short_context(self):
-        # No tasks, no pending, no recalled memories: no status header
-        # (keeps the A0.8 style-only budget intact).
-        out = self.ctx.hooks["pre_llm_call"](session_id="bot", turn_id="t0") or {}
-        ctx = out.get("context") or ""
-        self.assertNotIn("[Status]", ctx)
-        self.assertLess(context_budget.estimate_tokens(ctx), 400)
-
-
 if __name__ == "__main__":
     unittest.main()
 
@@ -112,7 +75,7 @@ class TestStatusSnapshot(unittest.TestCase):
 
     def test_write_and_read_roundtrip(self):
         home = Path(tempfile.mkdtemp(prefix="bca-status-file-"))
-        path = home / "bot-chat-agent" / "status.json"
+        path = home / "hermes-panteon" / "status.json"
         payload = self.sp.snapshot(
             lang="es",
             origin="Padre",
@@ -234,28 +197,11 @@ class TestStatusWriterHook(Base):
         self.home = Path(tempfile.mkdtemp(prefix="bca-status-hook-"))
         os.environ["HERMES_HOME"] = str(self.home)
 
-    def test_pre_llm_writes_status_json(self):
-        import bot_chat_memory as mem
-        import status_panel as sp
-        store = mem.MemoryStore(self.home / "bot-chat-agent" / "memory.db")
-        store.upsert("decision", "Use token auth for the video editor service.",
-                     keywords=("token", "video", "editor"))
-        history = [{"role": "user", "content": "what auth does the video editor use?"}]
-        self.ctx.hooks["pre_llm_call"](
-            session_id="bot", turn_id="t1", conversation_history=history)
-        path = self.home / "bot-chat-agent" / "status.json"
-        self.assertTrue(path.is_file(), "Python hook must publish status.json for the Desktop card")
-        snap = sp.read_snapshot(path)
-        self.assertTrue(snap.get("enabled"))
-        titles = " ".join(str(r.get("title") or "") for r in snap.get("recalled") or [])
-        self.assertIn("token auth", titles.lower())
-        self.assertGreater(int(snap.get("context_tokens") or 0), 0)
-
     def test_panel_off_writes_disabled_flag(self):
         import status_panel as sp
         self.ctx.cfg["status_panel"] = {"enabled": False}
         self.ctx.hooks["pre_llm_call"](session_id="bot", turn_id="t0")
-        snap = sp.read_snapshot(self.home / "bot-chat-agent" / "status.json")
+        snap = sp.read_snapshot(self.home / "hermes-panteon" / "status.json")
         self.assertEqual(snap.get("enabled"), False)
 
 
@@ -264,7 +210,7 @@ class TestProfileLabel(unittest.TestCase):
 
     def setUp(self):
         import sys as _s
-        self.bca = _s.modules["bot_chat_agent"]
+        self.bca = _s.modules["hermes_panteon"]
         self._env = os.environ.get("HERMES_HOME")
         self._ctx = self.bca._ctx
 

@@ -8,11 +8,9 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_bot_chat_agent import Base, bca  # noqa: E402
+from test_hermes_panteon import Base, bca  # noqa: E402
 
-import memory_command  # noqa: E402
 import panteon  # noqa: E402
-import panteon_auto  # noqa: E402
 import status_panel  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -88,14 +86,6 @@ class SessionLanguage(Base):
 
 
 class SlashCommands(Base):
-    def test_botmemory_and_memoria_follow_the_user_not_the_command_name(self):
-        for code, text in HELLO.items():
-            bca._reset_language_state()
-            self.ctx.hooks["pre_llm_call"](session_id="bot", user_message=text)
-            for name in ("memoria", "botmemory"):
-                out = self.ctx.commands[name]("list", session_id="bot")
-                self.assertIn(EMPTY[code], out, f"{name} in {code}: {out}")
-
     def test_pantheon_list_follows_the_user(self):
         titles = {"en": "coordinator + specialised bots", "es": "coordinador + bots especializados",
                   "fr": "coordinateur + bots spécialisés", "pt": "coordenador + bots especializados",
@@ -107,20 +97,13 @@ class SlashCommands(Base):
             self.assertIn(titles[code], out, f"{code}: {out[:80]}")
 
     def test_unknown_language_falls_back_to_hints_then_english(self):
-        self.assertIn("(empty)", self.ctx.commands["botmemory"]("list", session_id="x"))
-        self.assertIn("(vacío)", self.ctx.commands["memoria"]("list", session_id="x"))
+        # /memoria and /botmemory were retired in v1.0 (memory is the core's); the
+        # remaining slash commands must still answer in the user's language.
+        self.assertIn("/panteon", self.ctx.commands["panteon"]("list", session_id="x"))
+        self.assertIn("Panteón", self.ctx.commands["pantheon"]("list", session_id="x"))
 
 
 class Pure(unittest.TestCase):
-    def test_memory_command_every_message_exists_in_every_language(self):
-        for key, row in memory_command._MSG.items():
-            for code in ("en", "es", "fr", "pt", "de"):
-                self.assertTrue(row.get(code), f"{key}/{code}")
-        for code in ("en", "es", "fr", "pt", "de"):
-            self.assertTrue(memory_command._help(code))
-            for head in memory_command._HEADS.values():
-                self.assertTrue(head.get(code))
-
     def test_panteon_tables_cover_every_language(self):
         keys = set(panteon._T["en"])
         for code in ("es", "fr", "pt", "de"):
@@ -138,17 +121,6 @@ class Pure(unittest.TestCase):
                 {"from": "Hermes", "to": "athena", "state": "waiting", "stalled": True}, code)
             self.assertIn(status_panel._STALLED[code], stalled)
 
-    def test_panteon_offer_instruction_names_the_language(self):
-        import tempfile
-        d = pathlib.Path(tempfile.mkdtemp()) / "p.json"
-        panteon_auto.mark_desktop_seen(path=d)
-        res = panteon_auto.step("s", "Peux-tu corriger le bug et écrire un test unitaire pour la fonction ?",
-                                lang="fr", path=d, now=None, cfg={"auto": True})
-        self.assertIn("French", res["context"])
-        res_en = panteon_auto.step("s2", "Please refactor this python function and add a unit test",
-                                   lang="en", path=d, cfg={"auto": True})
-        self.assertNotIn("[Language]", res_en["context"])
-
     def test_desktop_card_has_every_language(self):
         src = (ROOT / "desktop" / "plugin.js").read_text(encoding="utf-8")
         for code in ("fr:", "pt:", "de:"):
@@ -161,31 +133,6 @@ class Pure(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class YesNoAndKeywordsInEveryLanguage(unittest.TestCase):
-    def test_yes_and_no(self):
-        for t in ("oui", "Oui, crée-le", "d'accord", "Sim", "Sim, pode criar", "Ja", "Ja, bitte", "klar", "sí", "yes"):
-            self.assertTrue(panteon_auto.is_yes(t), t)
-            self.assertFalse(panteon_auto.is_no(t), t)
-        for t in ("non", "non merci", "pas maintenant", "não", "agora não", "nein", "nein danke", "no", "not now"):
-            self.assertTrue(panteon_auto.is_no(t), t)
-            self.assertFalse(panteon_auto.is_yes(t), t)
-
-    def test_specialty_detected_in_other_languages(self):
-        self.assertEqual(panteon_auto.detect(
-            "Peux-tu corriger le bug dans la fonction de connexion, il y a une erreur dans le test unitaire ?"), "daedalus")
-        self.assertEqual(panteon_auto.detect(
-            "Você pode corrigir o bug na função de login? O teste unitário falha"), "daedalus")
-        self.assertEqual(panteon_auto.detect(
-            "Kannst du den Fehler in der Funktion beheben? Es gibt einen Unit-Test der fehlschlägt"), "daedalus")
-        self.assertEqual(panteon_auto.detect(
-            "Je voudrais une maquette et une palette de couleurs pour mon écran d'accueil"), "iris")
-
-    def test_no_false_offer_on_small_talk(self):
-        for t in ("Hola qué tal cómo estás hoy", "Bonjour, comment vas-tu aujourd'hui ?",
-                  "Ich möchte eine Webseite für meine Bäckerei erstellen"):
-            self.assertIsNone(panteon_auto.detect(t), t)
 
 
 class DesktopSourceSanity(unittest.TestCase):
