@@ -37,10 +37,20 @@ hermes plugins install Tormen28/hermes-panteon
 hermes plugins enable hermes-panteon
 ```
 
-Desde una carpeta local (Hermes v0.23 no acepta una ruta suelta):
+Desde una carpeta local:
 
 ```bash
-hermes plugins install file:///ruta/absoluta/al/checkout
+# Shorthand de GitHub (funciona en cualquier sistema)
+hermes plugins install Tormen28/hermes-panteon
+```
+
+En Windows, `hermes plugins install file:///C:/ruta` falla en v0.23 (git lo lee como
+`/C:/ruta`). Usa el shorthand de GitHub, o copia la carpeta a mano y habilítala:
+
+```bash
+cp -r /ruta/a/hermes-panteon "$HOME/AppData/Local/hermes/plugins/hermes-panteon"   # Windows
+cp -r /ruta/a/hermes-panteon "$HOME/.hermes/plugins/hermes-panteon"                # Linux/macOS
+hermes plugins enable hermes-panteon
 ```
 
 Requiere Hermes **0.23.6 o superior**: ahí vive el bus de agentes.

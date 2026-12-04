@@ -37,10 +37,20 @@ hermes plugins install Tormen28/hermes-panteon     # GitHub shorthand: latest
 hermes plugins enable hermes-panteon
 ```
 
-From a local checkout (Hermes v0.23 does not accept a bare path):
+From a local checkout:
 
 ```bash
-hermes plugins install file:///absolute/path/to/checkout
+# Git shorthand (works on every OS)
+hermes plugins install Tormen28/hermes-panteon
+```
+
+On Windows, `hermes plugins install file:///C:/path` fails in v0.23 (git reads it as
+`/C:/path`). Use the GitHub shorthand, or copy the checkout by hand and enable it:
+
+```bash
+cp -r /path/to/hermes-panteon "$HOME/AppData/Local/hermes/plugins/hermes-panteon"   # Windows
+cp -r /path/to/hermes-panteon "$HOME/.hermes/plugins/hermes-panteon"                # Linux/macOS
+hermes plugins enable hermes-panteon
 ```
 
 Requires Hermes **0.23.6 or newer** — that is where the agent bus lives.
