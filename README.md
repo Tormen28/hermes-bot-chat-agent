@@ -1,3 +1,5 @@
+![Hermes Panteón](docs/hermes-bots-030-nous.jpg)
+
 # Hermes Panteón
 
 **Your own pantheon of agents, on Hermes' native agent bus.**
