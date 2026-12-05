@@ -353,7 +353,7 @@ class TestPackaging(unittest.TestCase):
         self.assertRegex(y, r'requires_hermes:\s*">=0\.23\.6"')
         for h in ("pre_llm_call", "pre_tool_call", "post_tool_call", "transform_tool_result"):
             self.assertIn(h, y)
-        self.assertRegex(y, r"version:\s*1\.0\.0\b")
+        self.assertRegex(y, r"version:\s*1\.\d+\.\d+\b")
 
 
 if __name__ == "__main__":

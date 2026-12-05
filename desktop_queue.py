@@ -82,8 +82,34 @@ def pending_requests(*, now: float | None = None, path: Path | None = None) -> l
     out = []
     for r in load_state(path).get("requests", []):
         if isinstance(r, dict) and r.get("status") == "pending" and t - float(r.get("ts") or 0) <= REQUEST_TTL_SECONDS:
-            out.append({k: r.get(k) for k in ("id", "name", "preset", "soul", "description", "clone_from", "ui_meta")})
+            row = {k: r.get(k) for k in ("id", "name", "preset", "soul", "description", "clone_from", "ui_meta")}
+            row["kind"] = r.get("kind") or "create"  # entries from older versions had no kind
+            out.append(row)
     return out
+
+
+def enqueue_meta(name: str, ui_meta: dict[str, Any], *, now: float | None = None,
+                 path: Path | None = None) -> dict[str, Any]:
+    """Queue a ``ui_meta`` write for the Desktop half (``profiles.configure``).
+
+    ``ui_meta`` is desired state, not a command, so a newer request for the same
+    profile *supersedes* any pending one instead of queueing behind it: an
+    enrol followed by an unenrol must land as "off", never as the stale pair.
+    """
+    st = load_state(path)
+    t = float(now if now is not None else time.time())
+    reqs = [r for r in st.get("requests", []) if isinstance(r, dict)]
+    for r in reqs:
+        if (r.get("kind") == "ui_meta" and r.get("name") == name
+                and r.get("status") == "pending"):
+            r["status"] = "superseded"
+    req = {"id": uuid.uuid4().hex[:12], "kind": "ui_meta", "name": name, "preset": "",
+           "ts": t, "status": "pending", "ui_meta": dict(ui_meta or {}), "clone_from": "",
+           "soul": "", "description": "", "task": "", "session_id": "", "applied": False}
+    reqs.append(req)
+    st["requests"] = reqs[-200:]
+    save_state(st, path)
+    return req
 
 
 def enqueue_request(preset: str, name: str, *, lang: str = "en", clone_from: str = "default",
@@ -95,7 +121,7 @@ def enqueue_request(preset: str, name: str, *, lang: str = "en", clone_from: str
     for r in reqs:  # one live request per name
         if r.get("name") == name and r.get("status") in ("pending", "created"):
             return r
-    req = {"id": uuid.uuid4().hex[:12], "name": name, "preset": preset, "ts": t, "status": "pending",
+    req = {"id": uuid.uuid4().hex[:12], "kind": "create", "name": name, "preset": preset, "ts": t, "status": "pending",
            "soul": _p.soul_for(preset, lang) if preset in getattr(_p, "PRESETS", {}) else "",
            "description": _p.description_for(preset, lang) if preset in getattr(_p, "PRESETS", {}) else "",
            "clone_from": clone_from or "default", "ui_meta": bot_meta_for(preset or name, int(t * 1000)),

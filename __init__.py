@@ -411,10 +411,24 @@ def _in_scope(session_id: Optional[str], parent_session_id: Optional[str] = None
 # ---------------------------------------------------------------- guard rules
 _SECRET_RE = re.compile(
     r"(?:^|[\\/\s'\"=(,:;\[{@])"
-    r"(?:\.env(?:\.(?!(?:example|sample|template|dist|schema)\b)[\w-]+)?|"
+    r"(?:\.env(?:\.(?!(?:example|sample|template|dist|schema)\b)[\w-]{1,64})?|"
     r"auth\.json|credentials(?:\.json)?|id_rsa|id_ed25519|id_ecdsa|id_dsa|"
-    r"\.npmrc|\.pypirc|\.netrc|[\w-]*secret[\w-]*\.(?:json|ya?ml|txt)|[\w-]+\.(?:pem|key|p12|pfx))"
-    r"(?=$|[\s'\"`,;:|&)\]}])", re.I)
+    r"\.npmrc|\.pypirc|\.netrc|[\w-]{0,64}secret[\w-]{0,64}\.(?:json|ya?ml|txt)|[\w-]{1,64}\.(?:pem|key|p12|pfx))"
+    r"(?![A-Za-z0-9_.\-])", re.I)
+# Every quantifier above is bounded: an unbounded [\w-]* around a literal that is itself
+# made of \w backtracks quadratically (1.5 s on 96 KB of 'secretsecret...'). Bounded, the
+# cost per start position is a constant. This prefllter is a linear literal scan so the
+# common command (no secret keyword at all) never pays for the full pattern.
+_SECRET_HINT_RE = re.compile(
+    r"\.env|auth\.json|credential|id_rsa|id_ed25519|id_ecdsa|id_dsa|\.npmrc|\.pypirc|\.netrc|secret|\.pem|\.key|\.p12|\.pfx",
+    re.I)
+
+
+def _secret_hit(text: str) -> bool:
+    """A secret file is referenced. Cheap literal scan first, bounded pattern second."""
+    return _SECRET_HINT_RE.search(text) is not None and _SECRET_RE.search(text) is not None
+
+
 _SECRET_CMD_RE = re.compile(
     r"(?:^|[;&|()\n]\s*)(printenv|env\s*(?:-[0i]|--null)?\s*(?:$|[;&|>\n])|"
     r"set\s*(?:$|[;&|>\n])|export\s+-p\b|declare\s+-[a-z]*x[a-z]*p\b|"
@@ -468,7 +482,7 @@ _questions: dict[str, str] = {}
 
 def _command_rule(cmd: str, g: dict) -> Optional[str]:
     """First violated command-level rule for ONE command text (no nesting)."""
-    if g.get("secrets") and (_SECRET_RE.search(" " + cmd + " ") or _SECRET_CMD_RE.search(cmd)):
+    if g.get("secrets") and (_secret_hit(" " + cmd + " ") or _SECRET_CMD_RE.search(cmd)):
         return "secrets"
     if g.get("destructive_git") and _GIT_DESTRUCTIVE_RE.search(cmd):
         return "destructive_git"
@@ -489,7 +503,7 @@ def check_tool_call(tool_name: str, args: Any, turn_key: str = "") -> Optional[s
     cmd = str(a.get("command") or a.get("cmd") or a.get("code") or "") if a else ""
     path = str(a.get("path") or a.get("file_path") or a.get("filename") or a.get("target_file") or a.get("file") or "")
 
-    if g.get("secrets") and _SECRET_RE.search(" " + path + " "):
+    if g.get("secrets") and _secret_hit(" " + path + " "):
         return "secrets"
     if cmd:
         # Evasion-resistant analysis: the command, a normalised form (absolute

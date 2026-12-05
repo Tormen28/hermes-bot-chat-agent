@@ -4,6 +4,7 @@ Each test here failed before its fix. They are phrased as the attacker's
 command/output, so the fix cannot be relaxed without failing loudly.
 """
 import base64
+import time
 import unittest
 
 import guard_rules
@@ -47,6 +48,26 @@ class TestEncodedCommandBypass(unittest.TestCase):
         payload = base64.b64encode(b"echo PWNED").decode()
         variants = guard_rules.command_variants(f"certutil {noise} {payload}")
         self.assertTrue(any("PWNED" in v for v in variants))
+
+
+class TestSecretRegexIsLinear(unittest.TestCase):
+    """The reviewer's find: [\\w-]*secret[\\w-]* backtracked quadratically (1.5 s at 96 KB)."""
+
+    def test_pathological_input_is_fast(self):
+        text = " " + "secret" * 16384 + " "
+        start = time.perf_counter()
+        hit = bca._secret_hit(text)
+        elapsed = time.perf_counter() - start
+        self.assertFalse(hit)
+        self.assertLess(elapsed, 0.25, f"_secret_hit took {elapsed * 1000:.0f} ms on 96 KB")
+
+    def test_secret_detection_still_works(self):
+        for cmd in ("cat .env", "cat .env.local", "cat production_secret.json",
+                    "openssl rsa -in server.pem", "cat ~/.npmrc", "cat auth.json",
+                    "cat credentials.json", "cat id_rsa"):
+            self.assertTrue(bca._secret_hit(" " + cmd + " "), cmd)
+        for cmd in ("ls -la", "git status", "cat README.md", "cat .env.example"):
+            self.assertFalse(bca._secret_hit(" " + cmd + " "), cmd)
 
 
 class TestWrapPrefixBypass(Base):

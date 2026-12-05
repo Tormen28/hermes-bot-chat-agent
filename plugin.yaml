@@ -1,7 +1,7 @@
 name: bot-chat-agent
 label: Hermes Panteón
 kind: standalone
-version: 1.0.0
+version: 1.0.1
 author: "Tormen28"
 license: MIT
 homepage: "https://github.com/Tormen28/hermes-bot-chat-agent"

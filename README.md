@@ -26,7 +26,7 @@ the result.** It does not re-implement transport, delivery or memory — the cor
 | Verb | What it does | On top of |
 |---|---|---|
 | **Create** | `/panteon create daedalus iris confirm` makes real profiles from neutral presets (role prompt, description, clone of your main profile's config). Never without `confirm`. | stock `profiles.create` |
-| **Communicate** | `/panteon enrol hephaestus dike confirm` writes `ui_meta['hermes-bots']`, so the core hands those profiles the roster and the `message_agent` tool. `/panteon status` tells you whether the bus is on. | `bots/roster_probe.py` |
+| **Communicate** | `/panteon enrol hephaestus dike confirm` asks the Desktop half to write `ui_meta['hermes-bots']` through the core's own `profiles.configure` (lock, revision, atomic write), so the core hands those profiles the roster and the `message_agent` tool. `/panteon status` tells you whether the bus is on. | `bots/roster_probe.py` |
 | **Delegate** | DM for requests, a kanban card for what must be remembered and closed. The card shows who is working and who is waiting on whom. | `message_agent`, kanban |
 | **Govern** | A guard in front of every tool call in scope: secrets, deletes, destructive git, pushes to protected branches, outbound messages, expensive models, direct writes to `kanban.db`, closing a card a teammate still owns. | `guard_rules`, `untrusted` |
 
@@ -83,8 +83,8 @@ commands; you just do not get the card.
 |---|---|
 | `/panteon` (or `/pantheon`) | list presets, which profiles exist, who is in the team |
 | `/panteon status` | is the bus ON, who is enrolled, who is off |
-| `/panteon enrol <names> confirm` | turn profiles on in Bot Mode |
-| `/panteon unenrol <names> confirm` | turn them off again (keeps the rest of `profile.yaml`) |
+| `/panteon enrol <names> confirm` | turn profiles on in Bot Mode (queued for the Desktop, which writes it through `profiles.configure`; without the Desktop you get the manual step) |
+| `/panteon unenrol <names> confirm` | turn them off again (removes only `ui_meta['hermes-bots']`, never the rest of `profile.yaml`) |
 | `/panteon plan <ids\|all>` | dry run of what would be created |
 | `/panteon create <ids\|all> confirm` | create profiles |
 | `/panteon team <ids\|all> confirm` | write `team.assignees` |
@@ -233,7 +233,7 @@ que pasa después y te lo muestra.**
 | Verbo | Qué hace |
 |---|---|
 | **Crear** | `/panteon create daedalus iris confirm` crea perfiles reales desde presets neutros. Nunca sin `confirm`. |
-| **Comunicar** | `/panteon enrol hephaestus dike confirm` escribe `ui_meta['hermes-bots']` para que el core les dé el roster y `message_agent`. `/panteon status` dice si el bus está encendido. |
+| **Comunicar** | `/panteon enrol hephaestus dike confirm` pide a la mitad Desktop que escriba `ui_meta['hermes-bots']` con el `profiles.configure` del propio core (lock, revisión, escritura atómica), para que el core les dé el roster y `message_agent`. `/panteon status` dice si el bus está encendido. |
 | **Delegar** | DM para pedir, tarjeta kanban para lo que hay que recordar y cerrar. |
 | **Gobernar** | Guardia delante de cada tool call: secretos, borrados, git destructivo, push a ramas protegidas, envíos externos, modelos caros, escritura directa en `kanban.db`, cerrar una tarjeta que un compañero aún tiene abierta. |
 

@@ -21,7 +21,6 @@ from __future__ import annotations
 import inspect
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
@@ -460,94 +459,157 @@ _BOT_SHAPES = {
 }
 
 
-def _hermes_home(home: Optional[Path] = None) -> Path:
+class _YamlApi:
+    """YAML reader/emitter: the core's hermes_yaml (ruamel) first, PyYAML as fallback.
+
+    ``import hermes_yaml`` is rejected by the plugin import lint (only the
+    ``hermes_yaml:safe_load`` / ``:safe_dump`` surfaces are allowed), so the
+    names are imported directly.
+    """
+
+    def __init__(self) -> None:
+        try:
+            from hermes_yaml import safe_dump, safe_load
+        except ImportError:
+            import yaml as _pyyaml
+            safe_load, safe_dump = _pyyaml.safe_load, _pyyaml.safe_dump
+        self.safe_load = safe_load
+        self.safe_dump = safe_dump
+
+
+_YAML: Any = None
+
+
+def _yaml() -> Any:
+    """The YAML API, or None when the host ships neither (callers must fail soft)."""
+    global _YAML
+    if _YAML is None:
+        try:
+            _YAML = _YamlApi()
+        except Exception:
+            _YAML = False
+    return _YAML or None
+
+
+def _root(home: Optional[Path] = None) -> Path:
+    """The hermes root. Must be the *default* root: under a named profile,
+    get_hermes_home() would point at profiles/<current>/ and the lookup would
+    miss every other profile."""
     if home is not None:
         return Path(home)
     try:
-        from hermes_constants import get_hermes_home
-        return Path(get_hermes_home())
+        from hermes_constants import get_default_hermes_root
+        return Path(get_default_hermes_root())
     except Exception:
         return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
 
 
-def _yaml():
-    """PyYAML, the one YAML the core itself depends on. No private core module."""
-    import yaml
-    return yaml
+def _profile_dir(name: str, home: Optional[Path] = None) -> Optional[Path]:
+    """Directory of a profile, or None when the name is not a profile id.
+
+    The name is validated before it reaches a path, so '/', '\\' and '..' can
+    never be used to walk out of the profiles folder. 'default' is the root.
+    """
+    n = str(name or "").strip().lower()
+    if not _NAME_RE.match(n):
+        return None
+    root = _root(home)
+    return root if n == "default" else root / "profiles" / n
 
 
-def _profile_file(name: str, home: Optional[Path] = None) -> Path:
-    return _hermes_home(home) / "profiles" / str(name) / "profile.yaml"
+def _bot_meta(name: str) -> dict[str, str]:
+    shape, color = _BOT_SHAPES.get(str(name).lower(), ("circle", "#8b5cf6"))
+    return {"title": str(name).capitalize(), "shape": shape, "color": color}
+
+
+def _enrolled_now(d: Path) -> Optional[bool]:
+    """True/False from profile.yaml, or None when it cannot be read."""
+    y = _yaml()
+    f = d / "profile.yaml"
+    if y is None or not f.is_file():
+        return None if y is None else False
+    try:
+        data = y.safe_load(f.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return None
+    meta = data.get("ui_meta") if isinstance(data, dict) else None
+    return isinstance(meta, dict) and isinstance(meta.get("hermes-bots"), dict)
 
 
 def core_enrol(name: str, *, home: Optional[Path] = None) -> str:
-    """Turn a profile ON in Bot Mode. 'enrolled' | 'already' | 'missing' | 'error: …'."""
-    p = _profile_file(name, home)
-    if not p.is_file():
+    """Turn a profile ON in Bot Mode.
+
+    'requested' (queued for the Desktop half) | 'already' | 'missing' | 'invalid'
+    | 'manual' (no Desktop: the user gets the step) | 'error: …'.
+
+    Never writes profile.yaml: the core owns ui_meta through profiles.configure
+    (lock, per-key revision, atomic write). A plugin writing it directly loses
+    the race with a Desktop client and can resurrect a stale title.
+    """
+    d = _profile_dir(name, home)
+    if d is None:
+        return "invalid"
+    if not d.is_dir():
         return "missing"
+    n = str(name).strip().lower()
+    if _enrolled_now(d) is True:
+        return "already"
     try:
-        y = _yaml()
-        data = y.safe_load(p.read_text(encoding="utf-8")) or {}
-        if not isinstance(data, dict):
-            return "error: profile.yaml is not a mapping"
-        meta = data.get("ui_meta")
-        if not isinstance(meta, dict):
-            meta = {}
-        if isinstance(meta.get("hermes-bots"), dict):
-            return "already"
-        shutil.copy2(p, p.with_name(p.name + ".bak-enrol"))
-        shape, color = _BOT_SHAPES.get(str(name).lower(), ("circle", "#8b5cf6"))
-        meta["hermes-bots"] = {"title": str(name).capitalize(), "shape": shape, "color": color}
-        data["ui_meta"] = meta
-        p.write_text(y.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        return "enrolled"
+        import desktop_queue as q
     except Exception as exc:
         return f"error: {exc}"
+    if not q.desktop_ready():
+        return "manual"
+    try:
+        q.enqueue_meta(n, {"hermes-bots": _bot_meta(n)})
+    except Exception as exc:
+        return f"error: {exc}"
+    return "requested"
 
 
 def core_unenrol(name: str, *, home: Optional[Path] = None) -> str:
-    """Turn a profile OFF in Bot Mode, keeping every other key. 'removed' | 'absent' | 'error: …'."""
-    p = _profile_file(name, home)
-    if not p.is_file():
+    """Turn a profile OFF in Bot Mode. Same contract as core_enrol, plus 'absent'."""
+    d = _profile_dir(name, home)
+    if d is None:
+        return "invalid"
+    if not d.is_dir():
         return "absent"
+    n = str(name).strip().lower()
     try:
-        y = _yaml()
-        data = y.safe_load(p.read_text(encoding="utf-8")) or {}
-        meta = data.get("ui_meta") if isinstance(data, dict) else None
-        if not isinstance(meta, dict) or "hermes-bots" not in meta:
-            return "absent"
-        shutil.copy2(p, p.with_name(p.name + ".bak-unenrol"))
-        meta.pop("hermes-bots", None)
-        if meta:
-            data["ui_meta"] = meta
-        else:
-            data.pop("ui_meta", None)
-        p.write_text(y.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        return "removed"
+        import desktop_queue as q
     except Exception as exc:
         return f"error: {exc}"
+    if _enrolled_now(d) is False:
+        # Not marked on disk. But an enrol that is still queued has to be cancelled too,
+        # or the profile would end up ON right after the user turned it off.
+        pending = [r for r in q.pending_requests() if r.get("name") == n]
+        if not pending:
+            return "absent"
+    if not q.desktop_ready():
+        return "manual"
+    try:
+        # None removes the key: profiles.configure treats it as a deletion.
+        q.enqueue_meta(n, {"hermes-bots": None})
+    except Exception as exc:
+        return f"error: {exc}"
+    return "requested"
 
 
 def core_bus(*, home: Optional[Path] = None) -> dict[str, Any]:
     """Who is on the bus. Reads profile.yaml files only; never writes."""
-    root = _hermes_home(home) / "profiles"
+    root = _root(home)
+    dirs: list[Path] = [root] if (root / "profile.yaml").is_file() else []
+    profiles = root / "profiles"
+    if profiles.is_dir():
+        dirs += [d for d in sorted(profiles.iterdir())
+                 if d.is_dir() and not d.name.endswith(".deleted")]
     enrolled: list[str] = []
     off: list[str] = []
-    if root.is_dir():
-        y = _yaml()
-        for d in sorted(root.iterdir()):
-            if not d.is_dir() or d.name.endswith(".deleted"):
-                continue
-            f = d / "profile.yaml"
-            if not f.is_file():
-                continue
-            try:
-                data = y.safe_load(f.read_text(encoding="utf-8")) or {}
-            except Exception:
-                continue
-            meta = data.get("ui_meta") if isinstance(data, dict) else None
-            (enrolled if isinstance(meta, dict) and isinstance(meta.get("hermes-bots"), dict)
-             else off).append(d.name)
+    for d in dirs:
+        if not (d / "profile.yaml").is_file():
+            continue
+        label = "default" if d == root else d.name
+        (enrolled if _enrolled_now(d) is True else off).append(label)
     return {"enrolled": enrolled, "off": off, "bus_on": bool(enrolled)}
 
 
@@ -657,16 +719,28 @@ def handle(raw_args: str, *, lang: str = "en", prefix: str = "",
             groups: dict[str, list[str]] = {}
             for n in names:
                 groups.setdefault(fn(n), []).append(n)
+            said = {
+                "requested": ("Encolado para el Desktop (profiles.configure)" if es
+                              else "Queued for the Desktop (profiles.configure)"),
+                "already": ("Ya estaba" if es else "Already on"),
+                "absent": ("No estaba" if es else "Was not on"),
+                "missing": ("Perfil inexistente" if es else "No such profile"),
+                "invalid": ("Nombre de perfil inválido" if es else "Invalid profile name"),
+                "manual": ("Sin Desktop abierto: abre el panel Bots y actívalo ahí "
+                           "(o escribe ui_meta['hermes-bots'] a mano, con el Desktop cerrado)" if es
+                           else "No Desktop running: turn it on in the Bots panel "
+                                "(or write ui_meta['hermes-bots'] by hand with the Desktop closed)"),
+            }
             out = []
-            for key in ("enrolled", "removed", "already", "absent", "missing"):
+            for key in ("requested", "already", "absent", "missing", "invalid", "manual"):
                 if groups.get(key):
-                    out.append(f"{key}: {', '.join(groups[key])}")
+                    out.append(f"{said[key]}: {', '.join(groups[key])}")
             for key in groups:
                 if key.startswith("error"):
                     out.append(f"{key}: {', '.join(groups[key])}")
-            if groups.get("enrolled") or groups.get("removed"):
-                out.append("Reinicia Hermes para que el bus lo lea." if es
-                           else "Restart Hermes so the bus picks it up.")
+            if groups.get("requested"):
+                out.append("El Desktop lo aplica en segundos." if es
+                           else "The Desktop applies it within seconds.")
             return "\n".join(out)
         return t["help"]
     except Exception as exc:

@@ -725,38 +725,83 @@ function setup(ctx) {
     // stock `profiles.create` RPC, but only after the user said yes in the chat. Each request is
     // answered once; a profile that already exists counts as done.
     const running = new Set()
+    // One request per profile at a time: an enrol in flight and a newer unenrol for the same
+    // profile must never overlap, or they can land in the wrong order.
+    const busyNames = new Set()
+
+    // profiles.configure is the core's owner of ui_meta: it takes a lock, bumps a per-key
+    // revision and writes atomically. It answers {ok:false, applied:{ui_meta:false}} instead of
+    // throwing, so the result has to be read, not just awaited.
+    const configureMeta = async (name, uiMeta) => {
+      let rev = null
+      let current = null
+      try {
+        const raw = await host.request('profiles.list', { include_sessions: false })
+        const rows = Array.isArray(raw && raw.profiles) ? raw.profiles : (Array.isArray(raw) ? raw : [])
+        const row = rows.find((p) => p && String(p.name) === name)
+        if (row && row.ui_meta && typeof row.ui_meta === 'object') current = row.ui_meta
+        if (row && row.ui_meta_revisions && typeof row.ui_meta_revisions['hermes-bots'] === 'number') {
+          rev = row.ui_meta_revisions['hermes-bots']
+        }
+      } catch (_) { /* best effort: configure still runs without the precondition */ }
+      // Never overwrite a title/shape the user already set by hand.
+      if (uiMeta['hermes-bots'] && current && current['hermes-bots']) return true
+      const payload = { name, ui_meta: uiMeta }
+      if (rev !== null) payload.ui_meta_expected_revisions = { 'hermes-bots': rev }
+      let res = await host.request('profiles.configure', payload)
+      if (res && res.ui_meta_conflicts) {
+        // Someone else wrote first: last write wins, so retry once without the precondition.
+        res = await host.request('profiles.configure', { name, ui_meta: uiMeta })
+      }
+      return !!(res && res.ok !== false && (!res.applied || res.applied.ui_meta === true))
+    }
+
     const runRequests = async (list) => {
       if (!Array.isArray(list) || !host || typeof host.request !== 'function') return
       for (const r of list) {
-        if (!r || !r.id || !r.name || running.has(r.id)) continue
+        if (!r || !r.id || !r.name || running.has(r.id) || busyNames.has(String(r.name))) continue
         running.add(r.id)
+        busyNames.add(String(r.name))
         let ok = true
         let error = ''
-        // The stock clone can fail transiently on a brand-new install (it copies the skills tree while
-        // the first sync is still writing it: ENOENT on a file that is there a moment later). Retry a
-        // couple of times before telling the user it failed; "already exists" counts as done.
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            await host.request('profiles.create', {
-              name: String(r.name), description: String(r.description || ''),
-              clone_from: String(r.clone_from || 'default'), soul: String(r.soul || ''), no_alias: true
-            })
-            ok = true
-            error = ''
-            break
-          } catch (e) {
-            error = String((e && e.message) || e || '').slice(0, 200)
-            ok = /exist/i.test(error)
-            if (ok) break
-            if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1500))
+        try {
+          if (r.kind === 'ui_meta') {
+            try {
+              ok = await configureMeta(String(r.name), (r.ui_meta && typeof r.ui_meta === 'object') ? r.ui_meta : {})
+            } catch (e) {
+              ok = false
+              error = String((e && e.message) || e || '').slice(0, 200)
+            }
+          } else {
+            // The stock clone can fail transiently on a brand-new install (it copies the skills tree while
+            // the first sync is still writing it: ENOENT on a file that is there a moment later). Retry a
+            // couple of times before telling the user it failed; "already exists" counts as done.
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                await host.request('profiles.create', {
+                  name: String(r.name), description: String(r.description || ''),
+                  clone_from: String(r.clone_from || 'default'), soul: String(r.soul || ''), no_alias: true
+                })
+                ok = true
+                error = ''
+                break
+              } catch (e) {
+                error = String((e && e.message) || e || '').slice(0, 200)
+                ok = /exist/i.test(error)
+                if (ok) break
+                if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1500))
+              }
+            }
+            if (ok && r.ui_meta && typeof r.ui_meta === 'object') {
+              // make it a real Bot Mode bot (same ui_meta the Bots panel writes), best effort
+              try { await configureMeta(String(r.name), { 'hermes-bots': r.ui_meta }) } catch (_) { /* profile still exists */ }
+            }
           }
+          try { await ctx.rest('/panteon/result', { method: 'POST', body: { id: r.id, ok, error: ok ? '' : error } }) } catch (_) { /* retried next tick */ }
+        } finally {
+          running.delete(r.id)
+          busyNames.delete(String(r.name))
         }
-        if (ok && r.ui_meta && typeof r.ui_meta === 'object') {
-          // make it a real Bot Mode bot (same ui_meta the Bots panel writes), best effort
-          try { await host.request('profiles.configure', { name: String(r.name), ui_meta: { 'hermes-bots': r.ui_meta } }) } catch (_) { /* profile still exists */ }
-        }
-        try { await ctx.rest('/panteon/result', { method: 'POST', body: { id: r.id, ok, error: ok ? '' : error } }) } catch (_) { /* retried next tick */ }
-        if (!ok) running.delete(r.id)
       }
     }
     // If the Python half is gone (plugin removed or disabled while this Desktop half is still
